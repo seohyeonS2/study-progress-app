@@ -23,7 +23,7 @@ object Fixtures {
         Book("s1", "오투 과학 중2-1", Subject.SCIENCE, 200, false),
         Book("k2", "문법 클리어", Subject.KOREAN, 90, false),
         Book("e2", "영어 듣기 모의고사", Subject.ENGLISH, 100, false),
-        Book("m2", "개념 수학 중1-2", Subject.MATH, 10, true),
+        Book("m2", "자이스토리 고등 수학 기본 완성편 심화 1-2", Subject.MATH, 10, true),
         Book("k3", "국어 독해 기본", Subject.KOREAN, 10, true),
     )
 

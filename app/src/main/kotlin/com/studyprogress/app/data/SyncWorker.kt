@@ -17,10 +17,16 @@ import java.util.concurrent.TimeUnit
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val repository = (applicationContext as StudyApp).repository
-        return if (repository.sync()) Result.success() else Result.retry()
+        return when {
+            repository.sync() -> Result.success()
+            runAttemptCount < MAX_RETRIES -> Result.retry()
+            // Backoff grows to hours and would hold up later checks; the hourly refresh takes over instead.
+            else -> Result.failure()
+        }
     }
 
     companion object {
+        private const val MAX_RETRIES = 4
         private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
         fun sendSoon(context: Context) {

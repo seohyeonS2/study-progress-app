@@ -69,12 +69,40 @@ class StudyRepositoryTest {
         reply(sheet(done = true))
         assertTrue(repository.sync())
         assertFalse(repository.offline.value)
-        assertEquals("""{"action":"toggle","id":"a","done":true}""", server.takeRequest().body?.utf8())
+        val sent = server.takeRequest().body!!.utf8()
+        assertTrue(sent, sent.startsWith("""{"action":"toggle","id":"a","done":true,"checked_at":"""))
         server.takeRequest()
 
         reply(sheet(done = false))
         repository.sync()
         assertFalse("queue must be empty so the sheet wins", isDone())
+    }
+
+    @Test fun `delivered check is not sent again when the reload fails`() = runBlocking {
+        connectAs(Role.STUDENT)
+        repository.setDone("a", true)
+        reply("""{"ok":true}""")
+        reply("", code = 500)
+        assertFalse(repository.sync())
+        assertTrue(isDone())
+        repeat(2) { server.takeRequest() }
+
+        reply(sheet(done = false))
+        assertTrue(repository.sync())
+        assertEquals("GET", server.takeRequest().method)
+        assertFalse("a correction made in the sheet wins", isDone())
+    }
+
+    @Test fun `waiting checks follow a redeployed sheet but not a different one`() = runBlocking {
+        connectAs(Role.STUDENT)
+        repository.setDone("a", true)
+        reply(sheet(done = false))
+        repository.connect(server.url("/new/exec").toString())
+        assertTrue(isDone())
+
+        reply(sheet(done = false).replace("2026-12-29", "2027-03-02"))
+        repository.connect(server.url("/other/exec").toString())
+        assertFalse(isDone())
     }
 
     @Test fun `toggle for a deleted row does not block the queue`() = runBlocking {

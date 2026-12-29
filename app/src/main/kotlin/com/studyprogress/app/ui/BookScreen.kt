@@ -48,7 +48,15 @@ private val SPINE_TOP = 20.dp
 private val SPINE_MAX = 380.dp
 private val BOOK_GAP = 3.dp
 
-private data class Spine(val book: Book, val title: String, val edition: String?, val width: Dp, val height: Dp, val paper: Color)
+private data class Spine(
+    val book: Book,
+    val title: String,
+    val edition: String?,
+    val width: Dp,
+    val height: Dp,
+    val textScale: Float,
+    val paper: Color,
+)
 
 @Composable
 fun ColumnScope.BookContent(data: SheetData) {
@@ -103,7 +111,15 @@ private fun spinesOf(books: List<Book>): List<Spine> {
         val text = CHAR_HEIGHT * (title.length - spaces) + SPACE_HEIGHT * spaces +
             (if (edition == null) 0.dp else EDITION_HEIGHT)
         val height = (228 + shape % 52).dp.coerceAtLeast(SPINE_TOP * 2 + text).coerceAtMost(SPINE_MAX)
-        Spine(book, title, edition, (35 + shape / 52 % 14).dp, height, paperOf(book.subject, nth))
+        Spine(
+            book = book,
+            title = title,
+            edition = edition,
+            width = (35 + shape / 52 % 14).dp,
+            height = height,
+            textScale = ((height - SPINE_TOP * 2) / text).coerceAtMost(1f),
+            paper = paperOf(book.subject, nth),
+        )
     }
 }
 
@@ -139,10 +155,10 @@ private fun BookSpine(spine: Spine, fill: Float) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             spine.title.forEach { char ->
-                if (char == ' ') Spacer(Modifier.height(SPACE_HEIGHT))
-                else SpineText("$char", CHAR_HEIGHT, 16.dp)
+                if (char == ' ') Spacer(Modifier.height(SPACE_HEIGHT * spine.textScale))
+                else SpineText("$char", CHAR_HEIGHT * spine.textScale, 16.dp * spine.textScale)
             }
-            spine.edition?.let { SpineText(it, EDITION_HEIGHT, 13.dp) }
+            spine.edition?.let { SpineText(it, EDITION_HEIGHT * spine.textScale, 13.dp * spine.textScale) }
         }
     }
 }

@@ -8,6 +8,7 @@ const COLUMNS = {
 // Filled in by a script or a checkbox column, so they do not make a row "non-blank".
 const AUTO_COLUMNS = ['id', 'done', 'done_at'];
 const LOCK_WAIT_MS = 10000;
+let timeZone;
 
 function doGet() {
   try {
@@ -47,7 +48,7 @@ function doPost(e) {
   try {
     let found = false;
     const locked = withLock(() => {
-      found = setDone(text(body.id), body.done);
+      found = setDone(text(body.id), body.done, checkTime(body.checked_at));
     });
     if (!locked) return json({ ok: false, error: 'busy' });
     return json(found ? { ok: true } : { ok: false, error: 'not_found' });
@@ -56,7 +57,12 @@ function doPost(e) {
   }
 }
 
-function setDone(id, done) {
+// Checks made offline arrive later, so the app sends when they were made.
+function checkTime(millis) {
+  return Number.isFinite(millis) ? new Date(millis) : new Date();
+}
+
+function setDone(id, done, time) {
   const tasks = readTable('tasks');
   const task = tasks.rows.find(({ cells }) => text(cells.id) === id);
   if (!task) return false;
@@ -64,7 +70,7 @@ function setDone(id, done) {
   if (isTrue(task.cells.done) === done) return true;
   tasks.sheet.getRange(task.row, tasks.columns.done).setValue(done);
   const doneAt = tasks.sheet.getRange(task.row, tasks.columns.done_at);
-  if (done) doneAt.setValue(new Date()).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+  if (done) doneAt.setValue(time).setNumberFormat('yyyy-mm-dd hh:mm:ss');
   else doneAt.clearContent();
   return true;
 }
@@ -156,8 +162,8 @@ function toBook({ row, cells }) {
 
 function text(value, dateFormat = 'yyyy-MM-dd') {
   if (value instanceof Date) {
-    const zone = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
-    return Utilities.formatDate(value, zone, dateFormat);
+    timeZone ??= SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+    return Utilities.formatDate(value, timeZone, dateFormat);
   }
   return value === null || value === undefined ? '' : String(value).trim();
 }

@@ -87,7 +87,7 @@ fun SettingsScreen(state: UiState, actions: StudyActions, onClose: () -> Unit) {
             Spacer(Modifier.height(28.dp))
             Text("읽지 못한 행 ${skipped.size}개", style = Type.smallStrong)
             Text(
-                skipped.joinToString(", ") + "\n날짜, 과목, 책 id 확인",
+                skipped.joinToString(", ") + "\n날짜, 과목, 책 id, 제목, 숫자 칸 확인",
                 Modifier.padding(top = 6.dp),
                 style = Type.small.copy(lineHeight = 19.sp),
             )

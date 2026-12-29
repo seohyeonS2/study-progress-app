@@ -18,6 +18,7 @@ import java.io.IOException
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,18 +64,21 @@ class StudyViewModel(app: Application) : AndroidViewModel(app), StudyActions {
         viewModelScope.launch { repository.setDone(task.id, done) }
     }
 
+    // Both run in viewModelScope: saving the URL removes the calling screen, which would cancel them midway.
     override suspend fun refresh() {
-        repository.sync()
+        viewModelScope.async { repository.sync() }.await()
     }
 
     override suspend fun connect(input: String): String? {
         val url = cleanWebAppUrl(input) ?: return "https://script.google.com/…/exec 형식의 주소 필요"
-        return try {
-            repository.connect(url)
-            null
-        } catch (_: IOException) {
-            "시트를 불러오지 못함. 주소와 배포 권한, 인터넷 연결 확인"
-        }
+        return viewModelScope.async {
+            try {
+                repository.connect(url)
+                null
+            } catch (_: IOException) {
+                "시트를 불러오지 못함. 주소와 배포 권한, 인터넷 연결 확인"
+            }
+        }.await()
     }
 
     private fun nextUi(study: StudyState, today: LocalDate, offline: Boolean): UiState {
