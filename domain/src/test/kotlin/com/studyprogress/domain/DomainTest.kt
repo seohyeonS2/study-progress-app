@@ -120,11 +120,14 @@ class DomainTest {
         assertEquals(listOf("-1", "5"), tasks.inWeekOf(today).map { it.id })
     }
 
-    @Test fun `month range and leading blanks`() {
+    @Test fun `month range and its weeks`() {
         val december = YearMonth.of(2026, 12)
         assertEquals(31, daysOf(december).size)
-        assertEquals(1, leadingBlanks(december))
-        assertEquals(0, leadingBlanks(YearMonth.of(2027, 2)))
+        assertEquals(LocalDate.of(2026, 11, 30), weeksOf(december).first().first())
+        assertEquals(LocalDate.of(2027, 1, 3), weeksOf(december).last().last())
+        assertEquals(4, weeksOf(YearMonth.of(2027, 2)).size)
+        assertEquals(today, openingDay(daysOf(december), today))
+        assertEquals(LocalDate.of(2027, 1, 1), openingDay(daysOf(YearMonth.of(2027, 1)), today))
         val tasks = listOf(task("in"), task("next", date = LocalDate.of(2027, 1, 1)))
         assertEquals(listOf("in"), tasks.inMonth(december).map { it.id })
         assertEquals(listOf("in"), tasks.on(today).map { it.id })

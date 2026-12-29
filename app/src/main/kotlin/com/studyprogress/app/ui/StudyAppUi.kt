@@ -148,7 +148,7 @@ private fun Section(
                     if (screen == Screen.BOOKS) {
                         Text("문제집", style = Type.title)
                     } else {
-                        DateTitle(screen, date, state.today, onDateChange)
+                        DateTitle(screen, date, state, onDateChange)
                     }
                 }
                 if (state.offline) Text("오프라인", style = Type.small)
@@ -175,7 +175,7 @@ private fun Section(
 }
 
 @Composable
-private fun DateTitle(screen: Screen, date: LocalDate, today: LocalDate, onDateChange: (LocalDate) -> Unit) {
+private fun DateTitle(screen: Screen, date: LocalDate, state: UiState, onDateChange: (LocalDate) -> Unit) {
     var picking by rememberSaveable { mutableStateOf(false) }
     val title = when (screen) {
         Screen.WEEK -> weekTitle(date)
@@ -199,8 +199,10 @@ private fun DateTitle(screen: Screen, date: LocalDate, today: LocalDate, onDateC
     }
     if (picking) {
         DatePickerDialog(
+            screen,
             date,
-            today,
+            state.today,
+            state.study.data.tasks,
             onPick = {
                 picking = false
                 onDateChange(it)

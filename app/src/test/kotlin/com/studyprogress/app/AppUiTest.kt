@@ -181,7 +181,10 @@ class AppUiTest {
     @Test fun `picked date is kept across day, week and month`() {
         showWithNextMonth()
         compose.onNodeWithText("주").performClick()
-        pick(1, "1월 4일")
+        compose.onNodeWithContentDescription("날짜 선택").performClick()
+        compose.onNode(isDialog()).captureRoboImage("build/screens/17-picker-week.png")
+        compose.onNodeWithText("닫기").performClick()
+        pick(1, "1월 4일 – 10일")
         compose.onNodeWithText("1월 4일 – 10일").assertIsDisplayed()
         compose.onNodeWithText("9–16", substring = true).assertIsDisplayed()
         shot("18-week-next")
@@ -191,6 +194,26 @@ class AppUiTest {
         shot("19-month-next")
         compose.onNodeWithText("오늘").performClick()
         compose.onNodeWithText("2026년 12월").assertIsDisplayed()
+    }
+
+    @Test fun `month is picked from the year and opens on today or the first`() {
+        showWithNextMonth()
+        compose.onNodeWithText("월").performClick()
+        compose.onNodeWithContentDescription("날짜 선택").performClick()
+        compose.onNodeWithText("2026년").assertIsDisplayed()
+        compose.onNodeWithContentDescription("다음 해").performClick()
+        compose.onNodeWithContentDescription("2027년 2월").assertExists()
+        compose.onNode(isDialog()).captureRoboImage("build/screens/17-picker-month.png")
+        compose.onNodeWithContentDescription("2027년 1월, 할 일 있음").performClick()
+        compose.onNodeWithText("2027년 1월").assertIsDisplayed()
+        compose.onAllNodesWithText("일").onLast().performClick()
+        compose.onNodeWithText("1월 1일 금요일").assertIsDisplayed()
+
+        compose.onNodeWithText("월").performClick()
+        compose.onNodeWithContentDescription("날짜 선택").performClick()
+        compose.onNodeWithContentDescription("이전 해").performClick()
+        compose.onNodeWithContentDescription("2026년 12월, 할 일 있음").performClick()
+        compose.onNodeWithText("오늘").assertDoesNotExist()
     }
 
     @Test fun `long titles fit beside the controls`() {
