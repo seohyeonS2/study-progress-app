@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.studyprogress.domain.Progress
@@ -50,22 +52,24 @@ import java.time.YearMonth
 private const val EMPTY_DAY = "이날은 예정된 할 일 없음"
 
 @Composable
-fun ColumnScope.DayContent(state: UiState, onToggle: ((StudyTask, Boolean) -> Unit)?) {
-    var subject by rememberSaveable { mutableStateOf<Subject?>(null) }
+fun ColumnScope.DayContent(state: UiState, viewport: Dp, onToggle: ((StudyTask, Boolean) -> Unit)?) {
+    val pager = rememberPagerState { SUBJECT_PAGES.size }
     val tasks = state.study.data.tasks.on(state.today).sortedForList()
     val complete = tasks.progress().isComplete
     if (complete) {
         BannerSlot { DoneBanner("오늘 할 일 완료", state.dayQuote) }
     }
-    SubjectFilter(subject) { subject = it }
+    SubjectTabs(pager)
     Spacer(Modifier.height(14.dp))
-    TaskList(
-        tasks.filterSubject(subject),
-        state.study.data,
-        "등록된 할 일 없음",
-        if (complete) 50.dp else 56.dp,
-        onToggle,
-    )
+    SubjectPages(pager, viewport) { subject ->
+        TaskList(
+            tasks.filterSubject(subject),
+            state.study.data,
+            "등록된 할 일 없음",
+            if (complete) 50.dp else 56.dp,
+            onToggle,
+        )
+    }
 }
 
 @Composable

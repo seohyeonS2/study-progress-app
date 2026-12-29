@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.studyprogress.domain.dayTitle
@@ -48,6 +50,9 @@ import com.studyprogress.domain.monthTitle
 import com.studyprogress.domain.weekTitle
 import java.time.YearMonth
 import kotlinx.coroutines.launch
+
+private val SECTION_TOP = 14.dp
+private val SECTION_BOTTOM = 20.dp
 
 enum class Screen { DAY, WEEK, MONTH, BOOKS }
 
@@ -110,9 +115,9 @@ private fun ScreenBody(
                 },
                 offline = state.offline,
                 onOpenSettings = onOpenSettings,
-            ) {
+            ) { viewport ->
                 when (screen) {
-                    Screen.DAY -> DayContent(state, onToggle)
+                    Screen.DAY -> DayContent(state, viewport, onToggle)
                     Screen.WEEK -> WeekContent(state, onToggle)
                     Screen.MONTH -> MonthContent(state, onToggle)
                     Screen.BOOKS -> BookContent(state.study.data)
@@ -127,28 +132,31 @@ private fun Section(
     title: String,
     offline: Boolean,
     onOpenSettings: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(viewport: Dp) -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 20.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = Type.title)
-            if (offline) Text("오프라인", style = Type.small)
-            StrokeIcon(
-                Icons.SETTINGS,
-                20.dp,
-                Palette.doneText,
-                Modifier
-                    .press(onClick = onOpenSettings)
-                    .semantics { contentDescription = "설정" },
-            )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val viewport = maxHeight - SECTION_TOP - SECTION_BOTTOM
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(SCREEN_MARGIN, SECTION_TOP, SCREEN_MARGIN, SECTION_BOTTOM),
+        ) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = Type.title)
+                if (offline) Text("오프라인", style = Type.small)
+                StrokeIcon(
+                    Icons.SETTINGS,
+                    20.dp,
+                    Palette.doneText,
+                    Modifier
+                        .press(onClick = onOpenSettings)
+                        .semantics { contentDescription = "설정" },
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+            content(viewport)
         }
-        Spacer(Modifier.height(24.dp))
-        content()
     }
 }
 
