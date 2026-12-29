@@ -10,7 +10,6 @@ import com.studyprogress.app.ui.UiState
 import com.studyprogress.domain.Role
 import com.studyprogress.domain.StudyTask
 import com.studyprogress.domain.cleanWebAppUrl
-import com.studyprogress.domain.inWeekOf
 import com.studyprogress.domain.on
 import com.studyprogress.domain.pickQuote
 import com.studyprogress.domain.progress
@@ -90,7 +89,6 @@ class StudyViewModel(app: Application) : AndroidViewModel(app), StudyActions {
             today = today,
             offline = offline,
             dayQuote = quoteFor(tasks.on(today), previous?.dayQuote, study.data.quotes),
-            weekQuote = quoteFor(tasks.inWeekOf(today), previous?.weekQuote, study.data.quotes),
         )
     }
 

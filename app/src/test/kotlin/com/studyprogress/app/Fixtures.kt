@@ -59,6 +59,6 @@ object Fixtures {
 
     fun allDone() = state().let {
         val done = sheet.copy(tasks = sheet.tasks.map { task -> task.copy(done = true) })
-        it.copy(study = it.study.copy(data = done), dayQuote = "설명할 수 있다면 내 것이 된다.", weekQuote = "한 줄씩 읽다 보면 한 권이 된다.")
+        it.copy(study = it.study.copy(data = done), dayQuote = "설명할 수 있다면 내 것이 된다.")
     }
 }

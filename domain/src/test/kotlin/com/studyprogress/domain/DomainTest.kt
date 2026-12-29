@@ -118,13 +118,6 @@ class DomainTest {
         assertEquals("", task(from = null).rangeLabel())
     }
 
-    @Test fun `edition number is split from the title`() {
-        assertEquals("쎈 수학 중" to "2-1", splitEdition("쎈 수학 중2-1"))
-        assertEquals("비문학 독해" to "1", splitEdition("비문학 독해 1"))
-        assertEquals("문법 클리어" to null, splitEdition("문법 클리어"))
-        assertEquals("수능 2027" to null, splitEdition("수능 2027"))
-    }
-
     @Test fun `quote never repeats immediately`() {
         val quotes = listOf("a", "b", "c")
         var previous: String? = null

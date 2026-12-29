@@ -69,7 +69,7 @@ fun ConnectScreen(connect: suspend (String) -> String?) {
 
 @Composable
 fun SettingsScreen(state: UiState, actions: StudyActions, onClose: () -> Unit) {
-    IntroColumn(top = 14) {
+    IntroColumn(top = 32) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text("설정", style = Type.title)
             Text("닫기", Modifier.press(onClick = onClose).padding(8.dp), style = Type.smallStrong, color = Palette.mint)

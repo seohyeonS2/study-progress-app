@@ -19,12 +19,6 @@ fun StudyTask.rangeLabel(): String {
     return if (numbers.isEmpty()) "" else numbers.joinToString("–") + unit
 }
 
-/** Splits a trailing edition number: "쎈 수학 중2-1" -> "쎈 수학 중" + "2-1". */
-fun splitEdition(title: String): Pair<String, String?> {
-    val match = Regex("""^(.*[^\d-])(\d(?:-\d)?)$""").find(title.trim()) ?: return title.trim() to null
-    return match.groupValues[1].trim() to match.groupValues[2]
-}
-
 /** Random quote that differs from [previous] whenever there is a choice. */
 fun pickQuote(quotes: List<String>, previous: String?, random: Random = Random): String? =
     quotes.filter { it != previous }.ifEmpty { quotes }.randomOrNull(random)
