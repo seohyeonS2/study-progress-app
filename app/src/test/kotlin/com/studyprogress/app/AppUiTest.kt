@@ -1,12 +1,20 @@
 package com.studyprogress.app
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.studyprogress.app.ui.StudyActions
 import com.studyprogress.app.ui.StudyAppUi
@@ -119,5 +127,43 @@ class AppUiTest {
         compose.onNodeWithContentDescription("설정").performClick()
         compose.onNodeWithText("시트 주소").assertIsDisplayed()
         shot("12-settings")
+    }
+
+    private fun drag(from: Offset, to: Offset) {
+        compose.onRoot().performTouchInput {
+            swipe(Offset(width * from.x, height * from.y), Offset(width * to.x, height * to.y))
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun `swiping moves through subjects without checking tasks`() {
+        show(Fixtures.state())
+        drag(Offset(.9f, .2f), Offset(.1f, .2f))
+        compose.onNodeWithText("국어").assertIsSelected()
+        compose.onNodeWithText("오투 과학 중2-1").assertIsNotDisplayed()
+        drag(Offset(.9f, .8f), Offset(.1f, .8f))
+        compose.onNodeWithText("수학").assertIsSelected()
+        drag(Offset(.1f, .2f), Offset(.9f, .2f))
+        compose.onNodeWithText("국어").assertIsSelected()
+        assertEquals(emptyList<Any>(), toggled)
+    }
+
+    @Test fun `underline follows the finger`() {
+        show(Fixtures.state())
+        compose.onRoot().performTouchInput {
+            down(Offset(width * .8f, height * .5f))
+            repeat(8) { moveBy(Offset(-width * .05f, 0f)) }
+        }
+        shot("13-mid-swipe")
+        compose.onRoot().performTouchInput { up() }
+    }
+
+    @Test fun `other tabs only react to taps`() {
+        show(Fixtures.state())
+        listOf("주" to "완료율", "월" to "완료율", "문제집" to "완료").forEach { (screen, tab) ->
+            compose.onAllNodesWithText(screen).onLast().performClick()
+            drag(Offset(.9f, .5f), Offset(.1f, .5f))
+            compose.onNodeWithText(tab).assertIsNotSelected()
+        }
     }
 }

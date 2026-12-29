@@ -63,38 +63,6 @@ fun StrokeIcon(path: String, size: Dp, color: Color = Palette.muted, modifier: M
 }
 
 @Composable
-fun SubjectFilter(selected: Subject?, onSelect: (Subject?) -> Unit) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp)) {
-        (listOf(null) + Subject.entries).forEach { subject ->
-            val on = subject == selected
-            val color = if (on) subject?.accent ?: Palette.ink else Palette.muted
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(34.dp)
-                    .pick(on) { onSelect(subject) }
-                    .drawBehind {
-                        if (!on) return@drawBehind
-                        val y = size.height - 1.dp.toPx()
-                        drawLine(
-                            color, Offset(7.dp.toPx(), y), Offset(size.width - 7.dp.toPx(), y),
-                            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
-                        )
-                    },
-                Alignment.Center,
-            ) {
-                Text(
-                    subject?.label ?: "전체",
-                    style = Type.smallStrong,
-                    color = color,
-                    fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 fun Tabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(
         Modifier
