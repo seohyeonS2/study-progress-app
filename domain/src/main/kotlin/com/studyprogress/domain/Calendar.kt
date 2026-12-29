@@ -15,8 +15,14 @@ fun weekOf(date: LocalDate): List<LocalDate> {
 
 fun daysOf(month: YearMonth): List<LocalDate> = List(month.lengthOfMonth()) { month.atDay(it + 1) }
 
-/** Empty cells before the 1st in a Monday-first calendar. */
-fun leadingBlanks(month: YearMonth): Int = month.atDay(1).dayOfWeek.value - 1
+/** Full weeks that cover the month, so the first and last may reach into its neighbours. */
+fun weeksOf(month: YearMonth): List<List<LocalDate>> =
+    generateSequence(weekOf(month.atDay(1))) { weekOf(it.first().plusWeeks(1)) }
+        .takeWhile { it.first() <= month.atEndOfMonth() }
+        .toList()
+
+/** The day a newly picked week or month opens on. */
+fun openingDay(days: List<LocalDate>, today: LocalDate): LocalDate = if (today in days) today else days.first()
 
 fun List<StudyTask>.on(date: LocalDate) = filter { it.date == date }
 
