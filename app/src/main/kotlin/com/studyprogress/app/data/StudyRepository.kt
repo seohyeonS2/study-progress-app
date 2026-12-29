@@ -5,9 +5,13 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.studyprogress.domain.Check
 import com.studyprogress.domain.Role
 import com.studyprogress.domain.SheetData
+import com.studyprogress.domain.StudyTask
 import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -34,7 +38,11 @@ data class StudyState(
 
 /** [sent] checks stay queued as an overlay until the reloaded sheet contains them, but are not sent twice. */
 @Serializable
-private data class PendingCheck(val done: Boolean, val checkedAt: Long, val sent: Boolean = false)
+private data class PendingCheck(val done: Boolean, val checkedAt: Long, val sent: Boolean = false) {
+    fun toCheck() = Check(done, Instant.ofEpochMilli(checkedAt).atZone(ZoneId.systemDefault()).toLocalDate())
+}
+
+private fun StudyTask.unchecked() = copy(done = false, doneOn = null)
 
 class StudyRepository(
     private val store: DataStore<Preferences>,
@@ -52,7 +60,7 @@ class StudyRepository(
         StudyState(
             role = prefs[ROLE]?.let(Role::valueOf),
             url = prefs[URL],
-            data = prefs.sheet().withPending(prefs.pending().mapValues { it.value.done }),
+            data = prefs.sheet().withPending(prefs.pending().mapValues { it.value.toCheck() }),
             lastQuote = prefs[LAST_QUOTE],
         )
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
@@ -78,7 +86,7 @@ class StudyRepository(
                 val after = sheet.tasks.associateBy { it.id }
                 prefs.setPending(
                     prefs.pending().filterKeys { id ->
-                        after[id] != null && after[id]?.copy(done = false) == before[id]?.copy(done = false)
+                        after[id] != null && after[id]?.unchecked() == before[id]?.unchecked()
                     },
                 )
                 prefs[URL] = url

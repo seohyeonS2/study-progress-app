@@ -49,6 +49,7 @@ private fun readTask(row: JsonObject): StudyTask? {
         to = row.int("to"),
         unit = row.text("unit").orEmpty(),
         done = row.text("done").equals("true", ignoreCase = true),
+        doneOn = row.text("done_at")?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() },
     )
 }
 

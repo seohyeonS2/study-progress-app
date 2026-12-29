@@ -24,7 +24,15 @@ data class StudyTask(
     val to: Int?,
     val unit: String,
     val done: Boolean,
-)
+    /** Null when the sheet has no time, e.g. checked there by hand; that counts as on time. */
+    val doneOn: LocalDate? = null,
+) {
+    val doneOnTime: Boolean get() = done && (doneOn == null || doneOn <= date)
+
+    fun isOverdue(today: LocalDate) = !done && date < today
+}
+
+data class Check(val done: Boolean, val on: LocalDate)
 
 data class Book(
     val id: String,
@@ -45,7 +53,14 @@ data class SheetData(
     fun titleOf(task: StudyTask): String = books.find { it.id == task.bookId }?.title ?: task.bookId
 
     /** Overlays toggles that have not reached the sheet yet. */
-    fun withPending(pending: Map<String, Boolean>): SheetData =
+    fun withPending(pending: Map<String, Check>): SheetData =
         if (pending.isEmpty()) this
-        else copy(tasks = tasks.map { it.copy(done = pending[it.id] ?: it.done) })
+        else copy(
+            tasks = tasks.map { task ->
+                val check = pending[task.id]
+                // The sheet ignores a repeated check and keeps its first time.
+                if (check == null || check.done == task.done) task
+                else task.copy(done = check.done, doneOn = check.on.takeIf { check.done })
+            },
+        )
 }

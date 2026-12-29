@@ -44,11 +44,11 @@ import androidx.compose.ui.unit.sp
 import com.studyprogress.domain.SheetData
 import com.studyprogress.domain.StudyTask
 import com.studyprogress.domain.Subject
+import com.studyprogress.domain.monthDay
 import com.studyprogress.domain.rangeLabel
+import java.time.LocalDate
 
 object Icons {
-    const val CALENDAR =
-        "M5 4h14q2 0 2 2v13q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM7 2v4M17 2v4M8 13l3 3 5-6"
     const val BOOKS = "M3 4h5v16H3zM8 4h5v16H8zM14 5l4-1 4 15-4 1z"
     const val SETTINGS = "M4 8h7M17 8h3M4 16h3M13 16h7M17 8a3 3 0 1 1-6 0a3 3 0 1 1 6 0M13 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0"
 }
@@ -96,44 +96,60 @@ fun Tabs(labels: List<String>, selected: Int, note: String? = null, onSelect: (I
 fun TaskList(
     tasks: List<StudyTask>,
     data: SheetData,
+    today: LocalDate,
     rowHeight: Dp,
-    emptyMessage: String? = null,
     onToggle: ((StudyTask, Boolean) -> Unit)?,
 ) {
-    if (tasks.isEmpty() && emptyMessage != null) {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 28.dp),
-            Arrangement.spacedBy(8.dp),
-            Alignment.CenterHorizontally,
-        ) {
-            StrokeIcon(Icons.CALENDAR, 24.dp)
-            Text(emptyMessage, style = Type.small)
-        }
-        return
-    }
     if (tasks.isEmpty()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 28.dp)
-                .semantics { contentDescription = "할 일 없음" },
-            Alignment.Center,
-        ) {
-            FlatClover(Palette.green.copy(alpha = .19f), 44.dp, Modifier.rotate(-14f))
-        }
+        EmptyClover()
         return
     }
     Column(Modifier.fillMaxWidth()) {
         Line()
         tasks.forEach { task ->
-            TaskRow(task, data.titleOf(task), rowHeight, onToggle)
+            TaskRow(task, data.titleOf(task), task.isOverdue(today), rowHeight, onToggle = onToggle)
             Line()
         }
     }
 }
 
 @Composable
-private fun TaskRow(task: StudyTask, title: String, height: Dp, onToggle: ((StudyTask, Boolean) -> Unit)?) {
+fun OverdueList(tasks: List<StudyTask>, data: SheetData, onToggle: ((StudyTask, Boolean) -> Unit)?) {
+    if (tasks.isEmpty()) {
+        EmptyClover()
+        return
+    }
+    Column(Modifier.fillMaxWidth().pullUp(10.dp)) {
+        tasks.forEach { task ->
+            val caption = "${task.date.monthDay()}  ${task.subject.label}"
+            TaskRow(task, data.titleOf(task), overdue = true, 66.dp, caption, onToggle)
+            Line()
+        }
+    }
+}
+
+@Composable
+private fun EmptyClover() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 28.dp)
+            .semantics { contentDescription = "할 일 없음" },
+        Alignment.Center,
+    ) {
+        FlatClover(Palette.green.copy(alpha = .19f), 44.dp, Modifier.rotate(-14f))
+    }
+}
+
+@Composable
+private fun TaskRow(
+    task: StudyTask,
+    title: String,
+    overdue: Boolean,
+    height: Dp,
+    caption: String? = null,
+    onToggle: ((StudyTask, Boolean) -> Unit)?,
+) {
     val toggle = if (onToggle == null) {
         Modifier.semantics(mergeDescendants = true) {
             contentDescription = if (task.done) "완료" else "미완료"
@@ -146,16 +162,18 @@ private fun TaskRow(task: StudyTask, title: String, height: Dp, onToggle: ((Stud
         Arrangement.spacedBy(11.dp),
         Alignment.CenterVertically,
     ) {
-        CheckClover(task.done)
-        Text(
-            title,
-            Modifier.weight(1f),
-            style = Type.strong.copy(fontSize = 17.sp, lineHeight = 23.sp),
-            color = if (task.done) Palette.doneText else Palette.ink,
-            textDecoration = if (task.done) TextDecoration.LineThrough else null,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (overdue) FlatClover(Palette.overdue, 21.dp) else CheckClover(task.done)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            if (caption != null) Text(caption, style = Type.small, fontSize = 12.sp)
+            Text(
+                title,
+                style = Type.strong.copy(fontSize = 17.sp, lineHeight = 23.sp),
+                color = if (task.done) Palette.doneText else Palette.ink,
+                textDecoration = if (task.done) TextDecoration.LineThrough else null,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         val range = task.rangeLabel()
         Text(
             range,
