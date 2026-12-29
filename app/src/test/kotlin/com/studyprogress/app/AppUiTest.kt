@@ -22,6 +22,7 @@ import com.studyprogress.app.ui.StudyTheme
 import com.studyprogress.app.ui.UiState
 import com.studyprogress.domain.Role
 import com.studyprogress.domain.StudyTask
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -141,6 +142,63 @@ class AppUiTest {
         compose.onNodeWithContentDescription("12월 28일, 4개 중 1개 정시 완료, 밀린 할 일 있음").performClick()
         compose.onNodeWithContentDescription("12월 29일, 7개 중 3개 정시 완료").assertExists()
         shot("05-month-overdue-day")
+    }
+
+    private fun showWithNextMonth() {
+        val state = Fixtures.state()
+        val first = state.study.data.tasks.first()
+        val later = listOf(first.copy(id = "n1", date = LocalDate.of(2027, 1, 4), from = 9, to = 16, done = false))
+        val data = state.study.data.copy(tasks = state.study.data.tasks + later)
+        show(state.copy(study = state.study.copy(data = data)))
+    }
+
+    @Test fun `arrows move the day and today returns`() {
+        showWithNextMonth()
+        repeat(6) { compose.onNodeWithContentDescription("다음 날").performClick() }
+        compose.onNodeWithText("1월 4일 월요일").assertIsDisplayed()
+        compose.onNodeWithText("9–16", substring = true).assertIsDisplayed()
+        shot("17-day-next")
+        compose.onNodeWithContentDescription("이전 날").performClick()
+        compose.onNodeWithText("1월 3일 일요일").assertIsDisplayed()
+        compose.onNodeWithText("오늘").performClick()
+        compose.onNodeWithText("12월 29일 화요일").assertIsDisplayed()
+        compose.onNodeWithText("오늘").assertDoesNotExist()
+    }
+
+    @Test fun `swiping the header moves the day and keeps the subject`() {
+        showWithNextMonth()
+        drag(Offset(.5f, .06f), Offset(.1f, .06f))
+        compose.onNodeWithText("12월 30일 수요일").assertIsDisplayed()
+        drag(Offset(.1f, .06f), Offset(.5f, .06f))
+        compose.onNodeWithText("12월 29일 화요일").assertIsDisplayed()
+        compose.onNodeWithText("전체").assertIsSelected()
+    }
+
+    @Test fun `week and month move by arrow and swipe`() {
+        showWithNextMonth()
+        compose.onNodeWithText("주").performClick()
+        compose.onNodeWithContentDescription("다음 주").performClick()
+        compose.onNodeWithText("1월 4일 – 1월 10일").assertIsDisplayed()
+        compose.onNodeWithText("9–16", substring = true).assertIsDisplayed()
+        shot("18-week-next")
+        drag(Offset(.1f, .6f), Offset(.9f, .6f))
+        compose.onNodeWithText("12월 28일 – 1월 3일").assertIsDisplayed()
+
+        compose.onAllNodesWithText("월").onLast().performClick()
+        drag(Offset(.9f, .3f), Offset(.1f, .3f))
+        compose.onNodeWithText("2027년 1월").assertIsDisplayed()
+        compose.onNodeWithContentDescription("1월 4일, 1개 중 0개 정시 완료").performClick()
+        compose.onNodeWithText("9–16", substring = true).assertExists()
+        shot("19-month-next")
+        assertEquals(emptyList<Any>(), toggled)
+    }
+
+    @Test fun `long titles fit beside the controls`() {
+        show(Fixtures.state().copy(offline = true))
+        compose.onNodeWithText("주").performClick()
+        repeat(4) { compose.onNodeWithContentDescription("이전 주").performClick() }
+        compose.onNodeWithText("11월 30일 – 12월 6일").assertIsDisplayed()
+        shot("20-week-offline")
     }
 
     @Test fun `books are split into running and finished`() {
