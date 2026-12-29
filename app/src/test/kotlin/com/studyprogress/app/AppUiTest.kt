@@ -1,0 +1,123 @@
+package com.studyprogress.app
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.studyprogress.app.ui.StudyActions
+import com.studyprogress.app.ui.StudyAppUi
+import com.studyprogress.app.ui.StudyTheme
+import com.studyprogress.app.ui.UiState
+import com.studyprogress.domain.Role
+import com.studyprogress.domain.StudyTask
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w360dp-h760dp-xhdpi", application = android.app.Application::class)
+class AppUiTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val toggled = mutableListOf<Pair<String, Boolean>>()
+    private val roles = mutableListOf<Role>()
+    private val actions = object : StudyActions {
+        override fun chooseRole(role: Role) { roles += role }
+        override fun setDone(task: StudyTask, done: Boolean) { toggled += task.id to done }
+        override suspend fun refresh() = Unit
+        override suspend fun connect(input: String): String = "연결 실패"
+    }
+
+    private fun show(state: UiState) = compose.setContent { StudyTheme { StudyAppUi(state, actions) } }
+
+    /** Written only by `./gradlew recordRoborazziDebug`. */
+    private fun shot(name: String) = compose.onRoot().captureRoboImage("build/screens/$name.png")
+
+    @Test fun `role is chosen on first launch`() {
+        show(Fixtures.state(role = null))
+        shot("01-role")
+        compose.onNodeWithText("보호자").performClick()
+        compose.onNodeWithText("시작하기").performClick()
+        assertEquals(listOf(Role.GUARDIAN), roles)
+    }
+
+    @Test fun `failed connection explains itself`() {
+        show(Fixtures.state(url = null))
+        compose.onNodeWithText("연결하기").performClick()
+        compose.onNodeWithText("연결 실패").assertIsDisplayed()
+        shot("11-connect")
+    }
+
+    @Test fun `student checks a task and filters by subject`() {
+        show(Fixtures.state())
+        shot("02-day")
+        compose.onNodeWithText("문법 클리어").performClick()
+        compose.onNodeWithText("워드마스터 중등").performClick()
+        assertEquals(listOf("1" to true, "4" to false), toggled)
+        compose.onNodeWithText("과학").performClick()
+        compose.onNodeWithText("오투 과학 중2-1").assertIsDisplayed()
+        compose.onNodeWithText("문법 클리어").assertDoesNotExist()
+    }
+
+    @Test fun `guardian sees the same list but cannot check`() {
+        show(Fixtures.state(role = Role.GUARDIAN))
+        shot("08-guardian")
+        compose.onNodeWithText("문법 클리어").performClick()
+        assertEquals(emptyList<Any>(), toggled)
+    }
+
+    @Test fun `week shows the tapped day and subject clovers`() {
+        show(Fixtures.state())
+        compose.onNodeWithText("주").performClick()
+        shot("03-week")
+        compose.onNodeWithText("30").performClick()
+        compose.onNodeWithText("이날은 예정된 할 일 없음").assertIsDisplayed()
+        compose.onNodeWithText("완료율").performClick()
+        shot("04-week-rate")
+    }
+
+    @Test fun `month shows the tapped day and subject clovers`() {
+        show(Fixtures.state())
+        compose.onNodeWithText("월").performClick()
+        shot("05-month")
+        compose.onNodeWithContentDescription("12월 31일, 0개 중 0개 완료").performClick()
+        compose.onNodeWithText("이날은 예정된 할 일 없음").assertExists()
+        compose.onNodeWithText("완료율").performClick()
+        shot("06-month-rate")
+    }
+
+    @Test fun `books are split into running and finished`() {
+        show(Fixtures.state())
+        compose.onNodeWithText("문제집").performClick()
+        shot("07-books")
+        compose.onNodeWithText("6권").assertIsDisplayed()
+        compose.onNodeWithText("완료").performClick()
+        compose.onNodeWithText("2권").assertIsDisplayed()
+        shot("07-books-done")
+    }
+
+    @Test fun `finishing everything shows the banner`() {
+        show(Fixtures.allDone())
+        compose.onNodeWithText("오늘 할 일 완료").assertIsDisplayed()
+        shot("10-all-done")
+        compose.onNode(hasText("주")).performClick()
+        compose.onNodeWithText("이번 주 할 일 완료").assertIsDisplayed()
+        shot("10-week-done")
+    }
+
+    @Test fun `settings open from the title row`() {
+        show(Fixtures.state())
+        compose.onNodeWithContentDescription("설정").performClick()
+        compose.onNodeWithText("시트 주소").assertIsDisplayed()
+        shot("12-settings")
+    }
+}
