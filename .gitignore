@@ -9,3 +9,5 @@ local.properties
 *.keystore
 *.p12
 .DS_Store
+.clasp.json
+.clasprc.json
