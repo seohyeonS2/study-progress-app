@@ -162,7 +162,7 @@ function toBook({ row, cells }) {
 
 function text(value, dateFormat = 'yyyy-MM-dd') {
   if (value instanceof Date) {
-    timeZone ??= SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+    if (!timeZone) timeZone = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
     return Utilities.formatDate(value, timeZone, dateFormat);
   }
   return value === null || value === undefined ? '' : String(value).trim();
