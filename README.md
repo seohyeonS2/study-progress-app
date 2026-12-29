@@ -33,17 +33,16 @@ JDK 21과 Android SDK 필요.
 
 ## 설치
 
-1. GitHub의 Actions 탭에서 가장 최근 성공한 Android 실행을 열고 `study-progress-debug-apk`를 내려받아 압축을 푼다.
-2. `app-debug.apk`를 휴대폰으로 옮겨 연다. 처음에는 "출처를 알 수 없는 앱" 설치 허용이 필요하다.
-3. 역할을 고르고 Apps Script 웹 앱 주소를 입력한다.
+1. 휴대폰에서 GitHub에 로그인하고(비공개 저장소) Releases의 가장 최근 버전을 열고 `오늘한잎-v….apk`를 내려받아 연다. 처음에는 "출처를 알 수 없는 앱" 설치 허용이 필요하다.
+2. 역할을 고르고 Apps Script 웹 앱 주소를 입력한다.
 
-CI는 실행마다 다른 디버그 키로 서명하므로, 그대로 두면 새 APK를 설치할 때 기존 앱을 먼저 지워야 한다.
-덮어 설치하려면 디버그 키를 한 번 만들어 저장소 시크릿 `DEBUG_KEYSTORE_BASE64`에 base64로 등록한다.
+새 버전은 그대로 덮어 설치하면 된다. 디버그 APK를 쓰던 휴대폰은 서명이 달라 한 번 지우고 설치해야 한다.
 
-```
-keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
-  -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug"
-```
+## 새 버전 내기
+
+1. 변경을 `main`에 머지하고 CI 통과를 확인한다.
+2. `git switch main && git pull && git tag v1.0.1 && git push origin v1.0.1` (번호는 항상 이전보다 크게)
+3. 몇 분 뒤 Releases에 서명된 APK가 올라오면 휴대폰에서 받아 덮어 설치한다.
 
 ## 라이선스
 
