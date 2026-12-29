@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -46,19 +47,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.studyprogress.domain.dayTitle
+import com.studyprogress.domain.monthTitle
+import com.studyprogress.domain.weekTitle
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.launch
 
-private val SECTION_TOP = 32.dp
+private val HEADER_HEIGHT = 40.dp
 private val SECTION_BOTTOM = 18.dp
 
-enum class Screen(val period: Period?) {
-    DAY(Period.DAY),
-    WEEK(Period.WEEK),
-    MONTH(Period.MONTH),
-    BOOKS(null),
-}
+enum class Screen { DAY, WEEK, MONTH, BOOKS }
 
 @Composable
 fun StudyAppUi(state: UiState, actions: StudyActions) {
@@ -92,6 +91,7 @@ private fun ScreenBody(
     modifier: Modifier,
     onOpenSettings: () -> Unit,
 ) {
+    var date by rememberSaveable(state.today) { mutableStateOf(state.today) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val onToggle = if (state.canEdit) actions::setDone else null
@@ -110,12 +110,11 @@ private fun ScreenBody(
         modifier.fillMaxWidth(),
     ) {
         key(screen) {
-            var date by rememberSaveable(state.today) { mutableStateOf(state.today) }
-            Section(screen.period, date, state, { date = it }, onOpenSettings) { viewport ->
+            Section(screen, date, state, { date = it }, onOpenSettings) { viewport ->
                 when (screen) {
                     Screen.DAY -> DayContent(state, date, viewport, onToggle)
-                    Screen.WEEK -> WeekContent(state, date, onToggle)
-                    Screen.MONTH -> MonthContent(state, YearMonth.from(date), onToggle)
+                    Screen.WEEK -> WeekContent(state, date, viewport, { date = it }, onToggle)
+                    Screen.MONTH -> MonthContent(state, date, viewport, { date = it }, onToggle)
                     Screen.BOOKS -> BookContent(state.study.data)
                 }
             }
@@ -125,42 +124,42 @@ private fun ScreenBody(
 
 @Composable
 private fun Section(
-    period: Period?,
+    screen: Screen,
     date: LocalDate,
     state: UiState,
     onDateChange: (LocalDate) -> Unit,
     onOpenSettings: () -> Unit,
     content: @Composable ColumnScope.(viewport: Dp) -> Unit,
 ) {
-    val swipe = if (period == null) Modifier else Modifier.dateSwipe { onDateChange(period.move(date, it)) }
-    // Below the day header a swipe already changes the subject.
-    val headerOnly = period == Period.DAY
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewport = maxHeight - SECTION_BOTTOM
         Column(
             Modifier
                 .fillMaxSize()
-                .then(if (headerOnly) Modifier else swipe)
                 .verticalScroll(rememberScrollState())
                 .padding(start = SCREEN_MARGIN, end = SCREEN_MARGIN, bottom = SECTION_BOTTOM),
         ) {
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .then(if (headerOnly) swipe else Modifier)
-                    .padding(top = SECTION_TOP, bottom = 24.dp),
+                Modifier.fillMaxWidth().padding(top = 27.dp, bottom = 19.dp).heightIn(min = HEADER_HEIGHT),
                 Arrangement.spacedBy(8.dp),
                 Alignment.CenterVertically,
             ) {
-                Text(
-                    period?.title(date) ?: "문제집",
-                    Modifier.weight(1f),
-                    style = Type.title,
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = Type.title.fontSize),
-                )
+                Box(Modifier.weight(1f)) {
+                    if (screen == Screen.BOOKS) {
+                        Text("문제집", style = Type.title)
+                    } else {
+                        DateTitle(screen, date, state.today, onDateChange)
+                    }
+                }
                 if (state.offline) Text("오프라인", style = Type.small)
-                if (period != null) DateControls(period, date, state.today, onDateChange)
+                if (screen != Screen.BOOKS && date != state.today) {
+                    Box(
+                        Modifier.height(HEADER_HEIGHT).press { onDateChange(state.today) }.padding(horizontal = 4.dp),
+                        Alignment.Center,
+                    ) {
+                        Text("오늘", style = Type.strong, fontSize = 14.sp, color = Palette.mint)
+                    }
+                }
                 StrokeIcon(
                     Icons.SETTINGS,
                     20.dp,
@@ -172,6 +171,42 @@ private fun Section(
             }
             content(viewport)
         }
+    }
+}
+
+@Composable
+private fun DateTitle(screen: Screen, date: LocalDate, today: LocalDate, onDateChange: (LocalDate) -> Unit) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val title = when (screen) {
+        Screen.WEEK -> weekTitle(date)
+        Screen.MONTH -> monthTitle(YearMonth.from(date))
+        else -> dayTitle(date)
+    }
+    val size = if (screen == Screen.WEEK) 18.sp else 21.sp
+    Row(
+        Modifier.heightIn(min = HEADER_HEIGHT).press { picking = true },
+        Arrangement.spacedBy(4.dp),
+        Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            Modifier.weight(1f, fill = false),
+            style = Type.title.copy(fontSize = size, letterSpacing = (-.85).sp),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = size),
+        )
+        StrokeIcon(Icons.DOWN, 17.dp, modifier = Modifier.semantics { contentDescription = "날짜 선택" })
+    }
+    if (picking) {
+        DatePickerDialog(
+            date,
+            today,
+            onPick = {
+                picking = false
+                onDateChange(it)
+            },
+            onClose = { picking = false },
+        )
     }
 }
 

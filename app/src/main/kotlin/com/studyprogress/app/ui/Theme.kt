@@ -41,6 +41,7 @@ object Palette {
     val green = Color(0xFF06BE8B)
     val pale = Color(0xFFE5F7F0)
     val doneText = Color(0xFF9CA4AE)
+    val planned = Color(0xFF939BA3).copy(alpha = .14f)
     val overdue get() = Subject.KOREAN.accent
 }
 

@@ -5,7 +5,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -152,53 +154,79 @@ class AppUiTest {
         show(state.copy(study = state.study.copy(data = data)))
     }
 
-    @Test fun `arrows move the day and today returns`() {
+    private fun pick(month: Int, day: String) {
+        compose.onNodeWithContentDescription("날짜 선택").performClick()
+        repeat(month) { compose.onNodeWithContentDescription("다음 달").performClick() }
+        compose.onNode(hasContentDescriptionExactly(day)).performClick()
+    }
+
+    @Test fun `date is picked from the title and today returns`() {
         showWithNextMonth()
-        repeat(6) { compose.onNodeWithContentDescription("다음 날").performClick() }
+        compose.onNodeWithText("오늘").assertDoesNotExist()
+        compose.onNodeWithText("12월 29일 화요일").performClick()
+        compose.onNodeWithText("2026년 12월").assertIsDisplayed()
+        compose.onNode(isDialog()).captureRoboImage("build/screens/17-picker.png")
+        compose.onNodeWithText("닫기").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+
+        pick(1, "1월 4일")
+        compose.onNode(isDialog()).assertDoesNotExist()
         compose.onNodeWithText("1월 4일 월요일").assertIsDisplayed()
         compose.onNodeWithText("9–16", substring = true).assertIsDisplayed()
         shot("17-day-next")
-        compose.onNodeWithContentDescription("이전 날").performClick()
-        compose.onNodeWithText("1월 3일 일요일").assertIsDisplayed()
         compose.onNodeWithText("오늘").performClick()
         compose.onNodeWithText("12월 29일 화요일").assertIsDisplayed()
-        compose.onNodeWithText("오늘").assertDoesNotExist()
     }
 
-    @Test fun `swiping the header moves the day and keeps the subject`() {
-        showWithNextMonth()
-        drag(Offset(.5f, .06f), Offset(.1f, .06f))
-        compose.onNodeWithText("12월 30일 수요일").assertIsDisplayed()
-        drag(Offset(.1f, .06f), Offset(.5f, .06f))
-        compose.onNodeWithText("12월 29일 화요일").assertIsDisplayed()
-        compose.onNodeWithText("전체").assertIsSelected()
-    }
-
-    @Test fun `week and month move by arrow and swipe`() {
+    @Test fun `picked date is kept across day, week and month`() {
         showWithNextMonth()
         compose.onNodeWithText("주").performClick()
-        compose.onNodeWithContentDescription("다음 주").performClick()
-        compose.onNodeWithText("1월 4일 – 1월 10일").assertIsDisplayed()
+        pick(1, "1월 4일")
+        compose.onNodeWithText("1월 4일 – 10일").assertIsDisplayed()
         compose.onNodeWithText("9–16", substring = true).assertIsDisplayed()
         shot("18-week-next")
-        drag(Offset(.1f, .6f), Offset(.9f, .6f))
-        compose.onNodeWithText("12월 28일 – 1월 3일").assertIsDisplayed()
-
         compose.onAllNodesWithText("월").onLast().performClick()
-        drag(Offset(.9f, .3f), Offset(.1f, .3f))
         compose.onNodeWithText("2027년 1월").assertIsDisplayed()
-        compose.onNodeWithContentDescription("1월 4일, 1개 중 0개 정시 완료").performClick()
         compose.onNodeWithText("9–16", substring = true).assertExists()
         shot("19-month-next")
-        assertEquals(emptyList<Any>(), toggled)
+        compose.onNodeWithText("오늘").performClick()
+        compose.onNodeWithText("2026년 12월").assertIsDisplayed()
     }
 
     @Test fun `long titles fit beside the controls`() {
         show(Fixtures.state().copy(offline = true))
         compose.onNodeWithText("주").performClick()
-        repeat(4) { compose.onNodeWithContentDescription("이전 주").performClick() }
-        compose.onNodeWithText("11월 30일 – 12월 6일").assertIsDisplayed()
+        compose.onNodeWithText("30").performClick()
+        compose.onNodeWithText("12월 28일 – 1월 3일").assertIsDisplayed()
         shot("20-week-offline")
+    }
+
+    @Test fun `swiping week and month moves through their tabs`() {
+        show(Fixtures.state())
+        listOf("주" to "일자별", "월" to "달력").forEach { (screen, first) ->
+            compose.onAllNodesWithText(screen).onLast().performClick()
+            compose.onNodeWithText(first).assertIsSelected()
+            drag(Offset(.9f, .5f), Offset(.1f, .5f))
+            compose.onNodeWithText("완료율").assertIsSelected()
+            drag(Offset(.9f, .5f), Offset(.1f, .5f))
+            compose.onNodeWithText("밀린 할 일").assertIsSelected()
+            compose.onNodeWithText("12월 28일  국어").assertExists()
+            drag(Offset(.1f, .5f), Offset(.9f, .5f))
+            compose.onNodeWithText("완료율").assertIsSelected()
+        }
+        compose.onNodeWithText("2026년 12월").assertIsDisplayed()
+        assertEquals(emptyList<Any>(), toggled)
+    }
+
+    @Test fun `week underline follows the finger`() {
+        show(Fixtures.state())
+        compose.onNodeWithText("주").performClick()
+        compose.onRoot().performTouchInput {
+            down(Offset(width * .8f, height * .5f))
+            repeat(8) { moveBy(Offset(-width * .05f, 0f)) }
+        }
+        shot("21-week-mid-swipe")
+        compose.onRoot().performTouchInput { up() }
     }
 
     @Test fun `books are split into running and finished`() {
@@ -255,12 +283,10 @@ class AppUiTest {
         compose.onRoot().performTouchInput { up() }
     }
 
-    @Test fun `other tabs only react to taps`() {
+    @Test fun `book tabs only react to taps`() {
         show(Fixtures.state())
-        listOf("주" to "완료율", "월" to "완료율", "문제집" to "완료").forEach { (screen, tab) ->
-            compose.onAllNodesWithText(screen).onLast().performClick()
-            drag(Offset(.9f, .5f), Offset(.1f, .5f))
-            compose.onNodeWithText(tab).assertIsNotSelected()
-        }
+        compose.onNodeWithText("문제집").performClick()
+        drag(Offset(.9f, .5f), Offset(.1f, .5f))
+        compose.onNodeWithText("완료").assertIsNotSelected()
     }
 }

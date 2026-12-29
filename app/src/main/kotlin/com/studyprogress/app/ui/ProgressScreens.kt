@@ -1,7 +1,6 @@
 package com.studyprogress.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,19 +16,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,14 +30,10 @@ import com.studyprogress.domain.Progress
 import com.studyprogress.domain.StudyTask
 import com.studyprogress.domain.Subject
 import com.studyprogress.domain.WEEKDAY_LABELS
-import com.studyprogress.domain.daysOf
 import com.studyprogress.domain.filterSubject
 import com.studyprogress.domain.inMonth
 import com.studyprogress.domain.inWeekOf
-import com.studyprogress.domain.leadingBlanks
-import com.studyprogress.domain.monthDay
 import com.studyprogress.domain.on
-import com.studyprogress.domain.openingDay
 import com.studyprogress.domain.overdue
 import com.studyprogress.domain.progress
 import com.studyprogress.domain.progressBySubject
@@ -68,9 +57,9 @@ fun ColumnScope.DayContent(
     }
     SubjectTabs(pager)
     Spacer(Modifier.height(14.dp))
-    SubjectPages(pager, viewport) { subject ->
+    TabPages(pager, viewport) { page ->
         TaskList(
-            tasks.filterSubject(subject),
+            tasks.filterSubject(SUBJECT_PAGES[page]),
             state.study.data,
             state.today,
             if (complete) 50.dp else 63.dp,
@@ -80,24 +69,58 @@ fun ColumnScope.DayContent(
 }
 
 @Composable
-fun ColumnScope.WeekContent(state: UiState, date: LocalDate, onToggle: ((StudyTask, Boolean) -> Unit)?) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    val week = weekOf(date)
-    var selected by rememberSaveable(state.today, week.first()) { mutableStateOf(openingDay(week, state.today)) }
+fun ColumnScope.WeekContent(
+    state: UiState,
+    date: LocalDate,
+    viewport: Dp,
+    onDateChange: (LocalDate) -> Unit,
+    onToggle: ((StudyTask, Boolean) -> Unit)?,
+) {
     val tasks = state.study.data.tasks.inWeekOf(date)
-    Tabs(listOf("일자별", "완료율", "밀린 할 일"), tab) { tab = it }
+    PeriodPages("일자별", tasks, state, viewport, onToggle) {
+        WeekStrip(weekOf(date), state.today, date, onDateChange)
+        Spacer(Modifier.height(16.dp))
+        TaskList(tasks.on(date).sortedForList(), state.study.data, state.today, 52.dp, onToggle)
+    }
+}
+
+@Composable
+fun ColumnScope.MonthContent(
+    state: UiState,
+    date: LocalDate,
+    viewport: Dp,
+    onDateChange: (LocalDate) -> Unit,
+    onToggle: ((StudyTask, Boolean) -> Unit)?,
+) {
+    val month = YearMonth.from(date)
+    val tasks = state.study.data.tasks.inMonth(month)
+    PeriodPages("달력", tasks, state, viewport, onToggle) {
+        MonthCalendar(month, state.today, date, tasks, onDateChange)
+        Spacer(Modifier.height(16.dp))
+        TaskList(tasks.on(date).sortedForList(), state.study.data, state.today, 50.dp, onToggle)
+    }
+}
+
+@Composable
+private fun ColumnScope.PeriodPages(
+    firstLabel: String,
+    tasks: List<StudyTask>,
+    state: UiState,
+    viewport: Dp,
+    onToggle: ((StudyTask, Boolean) -> Unit)?,
+    firstPage: @Composable ColumnScope.() -> Unit,
+) {
+    val labels = listOf(firstLabel, "완료율", "밀린 할 일")
+    val pager = rememberPagerState { labels.size }
+    PagerTabs(labels, pager)
     Spacer(Modifier.height(14.dp))
-    if (tab == 1) {
-        SubjectClovers(tasks.progressBySubject())
-        return
+    TabPages(pager, viewport) { page ->
+        when (page) {
+            0 -> firstPage()
+            1 -> SubjectClovers(tasks.progressBySubject())
+            else -> OverdueList(tasks.overdue(state.today), state.study.data, onToggle)
+        }
     }
-    if (tab == 2) {
-        OverdueList(tasks.overdue(state.today), state.study.data, onToggle)
-        return
-    }
-    WeekStrip(week, state.today, selected) { selected = it }
-    Spacer(Modifier.height(16.dp))
-    TaskList(tasks.on(selected).sortedForList(), state.study.data, state.today, 52.dp, onToggle)
 }
 
 /** The design pulls the banner 8dp up into the gap above it. */
@@ -129,102 +152,6 @@ private fun WeekStrip(week: List<LocalDate>, today: LocalDate, selected: LocalDa
                     fontWeight = if (day == today) FontWeight.ExtraBold else FontWeight.SemiBold,
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun ColumnScope.MonthContent(state: UiState, month: YearMonth, onToggle: ((StudyTask, Boolean) -> Unit)?) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var selected by rememberSaveable(state.today, month) {
-        mutableStateOf(openingDay(daysOf(month), state.today))
-    }
-    val tasks = state.study.data.tasks.inMonth(month)
-    Tabs(listOf("달력", "완료율", "밀린 할 일"), tab) { tab = it }
-    Spacer(Modifier.height(14.dp))
-    if (tab == 1) {
-        SubjectClovers(tasks.progressBySubject())
-        return
-    }
-    if (tab == 2) {
-        OverdueList(tasks.overdue(state.today), state.study.data, onToggle)
-        return
-    }
-    MonthCalendar(month, state.today, selected, tasks) { selected = it }
-    Spacer(Modifier.height(16.dp))
-    TaskList(tasks.on(selected).sortedForList(), state.study.data, state.today, 50.dp, onToggle)
-}
-
-@Composable
-private fun MonthCalendar(
-    month: YearMonth,
-    today: LocalDate,
-    selected: LocalDate,
-    tasks: List<StudyTask>,
-    onSelect: (LocalDate) -> Unit,
-) {
-    val byDay = tasks.groupBy { it.date }
-    val cells = List(leadingBlanks(month)) { null } + daysOf(month)
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.spacedBy(2.dp)) {
-            WEEKDAY_LABELS.forEach {
-                Text(it, Modifier.weight(1f), style = Type.small, fontSize = 12.sp, textAlign = TextAlign.Center)
-            }
-        }
-        cells.chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
-                week.forEach { day ->
-                    if (day == null) {
-                        Spacer(Modifier.weight(1f))
-                    } else {
-                        DayCell(day, byDay[day].orEmpty(), today, day == selected, Modifier.weight(1f)) { onSelect(day) }
-                    }
-                }
-                if (week.size < 7) Spacer(Modifier.weight((7 - week.size).toFloat()))
-            }
-        }
-    }
-}
-
-@Composable
-private fun DayCell(
-    day: LocalDate,
-    tasks: List<StudyTask>,
-    today: LocalDate,
-    selected: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val progress = tasks.progress()
-    val overdue = tasks.any { it.isOverdue(today) }
-    val label = "${day.monthDay()}, ${progress.total}개 중 ${progress.done}개 정시 완료" +
-        if (overdue) ", 밀린 할 일 있음" else ""
-    Column(
-        modifier
-            .height(54.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Color(0xFFF6F7F8) else Color.Transparent)
-            .then(if (selected) Modifier.border(1.dp, Color(0xFF99A1AB), RoundedCornerShape(12.dp)) else Modifier)
-            .pick(selected, Role.Button, onClick)
-            .semantics { contentDescription = label }
-            .padding(vertical = 3.dp),
-        Arrangement.spacedBy(1.dp),
-        Alignment.CenterHorizontally,
-    ) {
-        Text(
-            "${day.dayOfMonth}",
-            style = Type.small.copy(fontSize = 11.sp, lineHeight = 15.sp),
-            color = when {
-                selected -> Palette.ink
-                day == today -> Palette.mint
-                else -> Color(0xFF637079)
-            },
-            fontWeight = if (selected || day == today) FontWeight.ExtraBold else FontWeight.Medium,
-        )
-        if (overdue) {
-            FlatClover(Palette.overdue, 32.dp)
-        } else {
-            progress.intensity?.let { FlatClover(Palette.green.copy(alpha = it), 32.dp) }
         }
     }
 }

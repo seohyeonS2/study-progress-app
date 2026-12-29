@@ -130,15 +130,10 @@ class DomainTest {
         assertEquals(listOf("in"), tasks.on(today).map { it.id })
     }
 
-    @Test fun `a week opens on today or its first day`() {
-        assertEquals(today, openingDay(weekOf(today), today))
-        assertEquals(LocalDate.of(2027, 1, 4), openingDay(weekOf(today.plusWeeks(1)), today))
-        assertEquals(LocalDate.of(2027, 1, 1), openingDay(daysOf(YearMonth.of(2027, 1)), today))
-    }
-
     @Test fun `titles match the design`() {
         assertEquals("12월 29일 화요일", dayTitle(today))
         assertEquals("12월 28일 – 1월 3일", weekTitle(today))
+        assertEquals("1월 4일 – 10일", weekTitle(LocalDate.of(2027, 1, 6)))
         assertEquals("2026년 12월", monthTitle(YearMonth.of(2026, 12)))
     }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.studyprogress.domain.SheetData
 import com.studyprogress.domain.StudyTask
 import com.studyprogress.domain.Subject
@@ -50,8 +54,9 @@ import java.time.LocalDate
 
 object Icons {
     const val BOOKS = "M3 4h5v16H3zM8 4h5v16H8zM14 5l4-1 4 15-4 1z"
-    const val PREVIOUS = "M14 6l-6 6 6 6"
-    const val NEXT = "M10 6l6 6-6 6"
+    const val PREVIOUS = "M15 5l-7 7 7 7"
+    const val NEXT = "M9 5l7 7-7 7"
+    const val DOWN = "M6 9l6 6 6-6"
     const val SETTINGS = "M4 8h7M17 8h3M4 16h3M13 16h7M17 8a3 3 0 1 1-6 0a3 3 0 1 1 6 0M13 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0"
 }
 
@@ -65,13 +70,33 @@ fun StrokeIcon(path: String, size: Dp, color: Color = Palette.muted, modifier: M
     }
 }
 
+/** [position] places the underline; a fraction puts it between two tabs. */
 @Composable
-fun Tabs(labels: List<String>, selected: Int, note: String? = null, onSelect: (Int) -> Unit) {
+fun Tabs(
+    labels: List<String>,
+    selected: Int,
+    note: String? = null,
+    position: () -> Float = { selected.toFloat() },
+    onSelect: (Int) -> Unit,
+) {
+    val spans = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
     Row(
         Modifier
             .fillMaxWidth()
             .pullUp(10.dp)
-            .bottomLine(Palette.line, 1.dp),
+            .bottomLine(Palette.line, 1.dp)
+            .drawBehind {
+                val from = spans[position().toInt()] ?: return@drawBehind
+                val to = spans[position().toInt() + 1] ?: from
+                val part = position() % 1
+                val y = size.height - 1.dp.toPx()
+                drawLine(
+                    Palette.ink,
+                    Offset(lerp(from.first, to.first, part), y),
+                    Offset(lerp(from.second, to.second, part), y),
+                    2.dp.toPx(),
+                )
+            },
         Arrangement.spacedBy(24.dp),
         Alignment.CenterVertically,
     ) {
@@ -80,8 +105,11 @@ fun Tabs(labels: List<String>, selected: Int, note: String? = null, onSelect: (I
             Text(
                 label,
                 Modifier
+                    .onPlaced {
+                        val left = it.positionInParent().x
+                        spans[index] = left to left + it.size.width
+                    }
                     .pick(on) { onSelect(index) }
-                    .bottomLine(if (on) Palette.ink else Color.Transparent, 2.dp)
                     .padding(top = 10.dp, bottom = 12.dp),
                 style = Type.strong,
                 color = if (on) Palette.ink else Palette.muted,
