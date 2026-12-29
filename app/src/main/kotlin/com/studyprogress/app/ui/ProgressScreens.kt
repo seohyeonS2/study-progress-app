@@ -1,6 +1,7 @@
 package com.studyprogress.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,8 +50,6 @@ import com.studyprogress.domain.weekOf
 import java.time.LocalDate
 import java.time.YearMonth
 
-private const val EMPTY_DAY = "이날은 예정된 할 일 없음"
-
 @Composable
 fun ColumnScope.DayContent(state: UiState, viewport: Dp, onToggle: ((StudyTask, Boolean) -> Unit)?) {
     val pager = rememberPagerState { SUBJECT_PAGES.size }
@@ -65,8 +64,8 @@ fun ColumnScope.DayContent(state: UiState, viewport: Dp, onToggle: ((StudyTask, 
         TaskList(
             tasks.filterSubject(subject),
             state.study.data,
+            if (complete) 50.dp else 63.dp,
             "등록된 할 일 없음",
-            if (complete) 50.dp else 56.dp,
             onToggle,
         )
     }
@@ -83,12 +82,9 @@ fun ColumnScope.WeekContent(state: UiState, onToggle: ((StudyTask, Boolean) -> U
         SubjectClovers(tasks.progressBySubject())
         return
     }
-    if (tasks.progress().isComplete) {
-        BannerSlot { DoneBanner("이번 주 할 일 완료", state.weekQuote) }
-    }
     WeekStrip(state.today, selected) { selected = it }
-    Spacer(Modifier.height(18.dp))
-    TaskList(tasks.on(selected).sortedForList(), state.study.data, EMPTY_DAY, 56.dp, onToggle)
+    Spacer(Modifier.height(16.dp))
+    TaskList(tasks.on(selected).sortedForList(), state.study.data, 52.dp, onToggle = onToggle)
 }
 
 /** The design pulls the banner 8dp up into the gap above it. */
@@ -137,8 +133,8 @@ fun ColumnScope.MonthContent(state: UiState, onToggle: ((StudyTask, Boolean) -> 
         return
     }
     MonthCalendar(month, state.today, selected, tasks) { selected = it }
-    Spacer(Modifier.height(18.dp))
-    TaskList(tasks.on(selected).sortedForList(), state.study.data, EMPTY_DAY, 54.dp, onToggle)
+    Spacer(Modifier.height(16.dp))
+    TaskList(tasks.on(selected).sortedForList(), state.study.data, 50.dp, onToggle = onToggle)
 }
 
 @Composable
@@ -152,13 +148,13 @@ private fun MonthCalendar(
     val byDay = tasks.groupBy { it.date }
     val cells = List(leadingBlanks(month)) { null } + daysOf(month)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.spacedBy(2.dp)) {
             WEEKDAY_LABELS.forEach {
                 Text(it, Modifier.weight(1f), style = Type.small, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         }
         cells.chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
                 week.forEach { day ->
                     if (day == null) {
                         Spacer(Modifier.weight(1f))
@@ -185,34 +181,30 @@ private fun DayCell(
     val label = "${day.monthValue}월 ${day.dayOfMonth}일, ${progress.total}개 중 ${progress.done}개 완료"
     Column(
         modifier
-            .height(44.dp)
+            .height(54.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) Palette.pale else Color.Transparent)
+            .then(if (selected) Modifier.border(1.dp, Color(0xFFB7EBDB), RoundedCornerShape(12.dp)) else Modifier)
             .pick(selected, Role.Button, onClick)
             .semantics { contentDescription = label }
-            .padding(vertical = 1.dp),
+            .padding(vertical = 3.dp),
         Arrangement.spacedBy(1.dp),
         Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(23.dp), Alignment.Center) {
-            Text(
-                "${day.dayOfMonth}",
-                style = Type.small,
-                color = if (isToday) Palette.mint else Palette.ink,
-                fontWeight = when {
-                    isToday -> FontWeight.ExtraBold
-                    selected -> FontWeight.Bold
-                    else -> FontWeight.Medium
-                },
-            )
-        }
-        progress.intensity?.let { FlatClover(Palette.green.mixWithWhite(it), 18.dp) }
+        val marked = isToday || selected
+        Text(
+            "${day.dayOfMonth}",
+            style = Type.small.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            color = if (marked) Palette.mint else Color(0xFF637079),
+            fontWeight = if (marked) FontWeight.ExtraBold else FontWeight.Medium,
+        )
+        progress.intensity?.let { FlatClover(Palette.green.copy(alpha = it), 32.dp) }
     }
 }
 
 @Composable
 private fun SubjectClovers(progress: Map<Subject, Progress>) {
-    Column(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(28.dp)) {
+    Column(Modifier.padding(top = 36.dp, bottom = 20.dp), Arrangement.spacedBy(48.dp)) {
         Subject.entries.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
                 pair.forEach { subject ->

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -63,13 +64,14 @@ fun StrokeIcon(path: String, size: Dp, color: Color = Palette.muted, modifier: M
 }
 
 @Composable
-fun Tabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+fun Tabs(labels: List<String>, selected: Int, note: String? = null, onSelect: (Int) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .pullUp(10.dp)
             .bottomLine(Palette.line, 1.dp),
         Arrangement.spacedBy(24.dp),
+        Alignment.CenterVertically,
     ) {
         labels.forEachIndexed { index, label ->
             val on = index == selected
@@ -83,21 +85,10 @@ fun Tabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                 color = if (on) Palette.ink else Palette.muted,
             )
         }
-    }
-}
-
-@Composable
-fun RowScope.Chip(label: String, on: Boolean, weight: Float, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .weight(weight)
-            .height(34.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (on) Palette.ink else Palette.soft)
-            .pick(on, onClick = onClick),
-        Alignment.Center,
-    ) {
-        Text(label, style = Type.smallStrong, color = if (on) Color.White else Color(0xFF616976))
+        if (note != null) {
+            Spacer(Modifier.weight(1f))
+            Text(note, style = Type.small)
+        }
     }
 }
 
@@ -105,11 +96,11 @@ fun RowScope.Chip(label: String, on: Boolean, weight: Float, onClick: () -> Unit
 fun TaskList(
     tasks: List<StudyTask>,
     data: SheetData,
-    emptyMessage: String,
     rowHeight: Dp,
+    emptyMessage: String? = null,
     onToggle: ((StudyTask, Boolean) -> Unit)?,
 ) {
-    if (tasks.isEmpty()) {
+    if (tasks.isEmpty() && emptyMessage != null) {
         Column(
             Modifier.fillMaxWidth().padding(vertical = 28.dp),
             Arrangement.spacedBy(8.dp),
@@ -117,6 +108,18 @@ fun TaskList(
         ) {
             StrokeIcon(Icons.CALENDAR, 24.dp)
             Text(emptyMessage, style = Type.small)
+        }
+        return
+    }
+    if (tasks.isEmpty()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 28.dp)
+                .semantics { contentDescription = "할 일 없음" },
+            Alignment.Center,
+        ) {
+            FlatClover(Palette.green.copy(alpha = .19f), 44.dp, Modifier.rotate(-14f))
         }
         return
     }
@@ -147,7 +150,7 @@ private fun TaskRow(task: StudyTask, title: String, height: Dp, onToggle: ((Stud
         Text(
             title,
             Modifier.weight(1f),
-            style = Type.strong,
+            style = Type.strong.copy(fontSize = 17.sp, lineHeight = 23.sp),
             color = if (task.done) Palette.doneText else Palette.ink,
             textDecoration = if (task.done) TextDecoration.LineThrough else null,
             maxLines = 1,

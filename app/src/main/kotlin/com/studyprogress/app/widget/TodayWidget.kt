@@ -184,7 +184,7 @@ private fun TaskRow(task: StudyTask, title: String, onClick: Action) {
                 GlanceModifier.defaultWeight().padding(start = 11.dp),
                 TextStyle(
                     color = if (task.done) DoneInk else Ink,
-                    fontSize = 15.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
                     textDecoration = if (task.done) TextDecoration.LineThrough else null,
                 ),

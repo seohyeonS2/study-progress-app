@@ -51,8 +51,8 @@ import com.studyprogress.domain.weekTitle
 import java.time.YearMonth
 import kotlinx.coroutines.launch
 
-private val SECTION_TOP = 14.dp
-private val SECTION_BOTTOM = 20.dp
+private val SECTION_TOP = 32.dp
+private val SECTION_BOTTOM = 18.dp
 
 enum class Screen { DAY, WEEK, MONTH, BOOKS }
 

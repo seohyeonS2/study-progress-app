@@ -88,7 +88,8 @@ class AppUiTest {
         compose.onNodeWithText("주").performClick()
         shot("03-week")
         compose.onNodeWithText("30").performClick()
-        compose.onNodeWithText("이날은 예정된 할 일 없음").assertIsDisplayed()
+        compose.onNodeWithContentDescription("할 일 없음").assertIsDisplayed()
+        shot("03-week-empty")
         compose.onNodeWithText("완료율").performClick()
         shot("04-week-rate")
     }
@@ -98,7 +99,7 @@ class AppUiTest {
         compose.onNodeWithText("월").performClick()
         shot("05-month")
         compose.onNodeWithContentDescription("12월 31일, 0개 중 0개 완료").performClick()
-        compose.onNodeWithText("이날은 예정된 할 일 없음").assertExists()
+        compose.onNodeWithContentDescription("할 일 없음").assertExists()
         compose.onNodeWithText("완료율").performClick()
         shot("06-month-rate")
     }
@@ -113,13 +114,12 @@ class AppUiTest {
         shot("07-books-done")
     }
 
-    @Test fun `finishing everything shows the banner`() {
+    @Test fun `finishing everything shows the banner on the day screen only`() {
         show(Fixtures.allDone())
         compose.onNodeWithText("오늘 할 일 완료").assertIsDisplayed()
         shot("10-all-done")
         compose.onNode(hasText("주")).performClick()
-        compose.onNodeWithText("이번 주 할 일 완료").assertIsDisplayed()
-        shot("10-week-done")
+        compose.onNode(hasText("할 일 완료", substring = true)).assertDoesNotExist()
     }
 
     @Test fun `settings open from the title row`() {

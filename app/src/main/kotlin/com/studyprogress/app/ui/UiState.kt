@@ -10,7 +10,6 @@ data class UiState(
     val today: LocalDate,
     val offline: Boolean = false,
     val dayQuote: String? = null,
-    val weekQuote: String? = null,
 ) {
     val canEdit: Boolean get() = study.role == Role.STUDENT
 }
