@@ -98,10 +98,49 @@ class AppUiTest {
         show(Fixtures.state())
         compose.onNodeWithText("월").performClick()
         shot("05-month")
-        compose.onNodeWithContentDescription("12월 31일, 0개 중 0개 완료").performClick()
+        compose.onNodeWithContentDescription("12월 31일, 0개 중 0개 정시 완료").performClick()
         compose.onNodeWithContentDescription("할 일 없음").assertExists()
         compose.onNodeWithText("완료율").performClick()
         shot("06-month-rate")
+    }
+
+    @Test fun `overdue tasks are listed for the week and the month`() {
+        show(Fixtures.state())
+        compose.onNodeWithText("주").performClick()
+        compose.onNodeWithText("밀린 할 일").performClick()
+        shot("14-week-overdue")
+        compose.onNodeWithText("12월 28일  국어").assertIsDisplayed()
+        compose.onNodeWithText("쎈 수학 중2-1").performClick()
+        assertEquals(listOf("y1" to true), toggled)
+        compose.onAllNodesWithText("월").onLast().performClick()
+        compose.onNodeWithText("밀린 할 일").performClick()
+        shot("15-month-overdue")
+        compose.onNodeWithText("12월 28일  국어").assertExists()
+        compose.onAllNodesWithText("12월 2일", substring = true).onLast().assertExists()
+    }
+
+    @Test fun `guardian cannot check overdue tasks`() {
+        show(Fixtures.state(role = Role.GUARDIAN))
+        compose.onNodeWithText("주").performClick()
+        compose.onNodeWithText("밀린 할 일").performClick()
+        compose.onNodeWithText("문법 클리어").performClick()
+        assertEquals(emptyList<Any>(), toggled)
+    }
+
+    @Test fun `nothing overdue leaves only the clover`() {
+        show(Fixtures.allDone())
+        compose.onNodeWithText("주").performClick()
+        compose.onNodeWithText("밀린 할 일").performClick()
+        compose.onNodeWithContentDescription("할 일 없음").assertIsDisplayed()
+        shot("16-overdue-empty")
+    }
+
+    @Test fun `calendar marks days with overdue tasks`() {
+        show(Fixtures.state())
+        compose.onNodeWithText("월").performClick()
+        compose.onNodeWithContentDescription("12월 28일, 4개 중 1개 정시 완료, 밀린 할 일 있음").performClick()
+        compose.onNodeWithContentDescription("12월 29일, 7개 중 3개 정시 완료").assertExists()
+        shot("05-month-overdue-day")
     }
 
     @Test fun `books are split into running and finished`() {

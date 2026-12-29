@@ -1,5 +1,6 @@
 package com.studyprogress.domain
 
+import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -15,7 +16,8 @@ data class Progress(val done: Int, val total: Int) {
         get() = if (done == 0) null else max(20, (100f * done / total).roundToInt()) / 100f
 }
 
-fun List<StudyTask>.progress() = Progress(done = count { it.done }, total = size)
+/** Late work does not count. */
+fun List<StudyTask>.progress() = Progress(done = count { it.doneOnTime }, total = size)
 
 fun List<StudyTask>.progressBySubject(): Map<Subject, Progress> =
     Subject.entries.associateWith { subject -> filter { it.subject == subject }.progress() }
@@ -23,6 +25,10 @@ fun List<StudyTask>.progressBySubject(): Map<Subject, Progress> =
 /** Undone first, then by subject; sheet order is kept within a subject. */
 fun List<StudyTask>.sortedForList(): List<StudyTask> =
     sortedWith(compareBy({ it.done }, { it.subject.ordinal }))
+
+/** Oldest day first; sheet order is kept within a day. */
+fun List<StudyTask>.overdue(today: LocalDate): List<StudyTask> =
+    filter { it.isOverdue(today) }.sortedBy { it.date }
 
 /** `null` means every subject. */
 fun List<StudyTask>.filterSubject(subject: Subject?): List<StudyTask> =

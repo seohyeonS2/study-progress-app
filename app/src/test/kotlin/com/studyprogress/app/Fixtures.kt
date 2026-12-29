@@ -12,7 +12,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Same data as docs/design/mockup-v19.html, so screenshots can be compared side by side. */
+/** Same data as docs/design/mockup-v24.html, so screenshots can be compared side by side. */
 object Fixtures {
     val today: LocalDate = LocalDate.of(2026, 12, 29)
 
@@ -39,11 +39,19 @@ object Fixtures {
 
     private fun task(
         id: String, subject: Subject, book: String, from: Int, to: Int?, unit: String, done: Boolean,
-        date: LocalDate = today,
-    ) = StudyTask(id, date, subject, book, from, to, unit, done)
+        date: LocalDate = today, doneOn: LocalDate? = null,
+    ) = StudyTask(id, date, subject, book, from, to, unit, done, doneOn)
+
+    private val yesterday = today.minusDays(1)
+    private val yesterdayTasks = listOf(
+        task("y0", Subject.KOREAN, "k2", 38, 41, "쪽", false, yesterday),
+        task("y1", Subject.MATH, "m1", 20, 29, "번", false, yesterday),
+        task("y2", Subject.ENGLISH, "e1", 11, null, "일차", true, yesterday, doneOn = today),
+        task("y3", Subject.SCIENCE, "s1", 34, 37, "쪽", true, yesterday, doneOn = yesterday),
+    )
 
     private val history = daysOf(YearMonth.from(today))
-        .filter { it < today && it.dayOfWeek != DayOfWeek.SUNDAY }
+        .filter { it < yesterday && it.dayOfWeek != DayOfWeek.SUNDAY }
         .flatMap { day ->
             val n = day.dayOfMonth
             List(3) { j ->
@@ -52,7 +60,7 @@ object Fixtures {
             }
         }
 
-    private val sheet = SheetData(history + todayTasks, books)
+    private val sheet = SheetData(history + yesterdayTasks + todayTasks, books)
 
     fun state(role: Role? = Role.STUDENT, url: String? = "https://example.test") =
         UiState(StudyState(role, url, sheet), today)

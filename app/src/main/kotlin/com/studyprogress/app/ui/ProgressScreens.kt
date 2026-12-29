@@ -42,7 +42,9 @@ import com.studyprogress.domain.filterSubject
 import com.studyprogress.domain.inMonth
 import com.studyprogress.domain.inWeekOf
 import com.studyprogress.domain.leadingBlanks
+import com.studyprogress.domain.monthDay
 import com.studyprogress.domain.on
+import com.studyprogress.domain.overdue
 import com.studyprogress.domain.progress
 import com.studyprogress.domain.progressBySubject
 import com.studyprogress.domain.sortedForList
@@ -64,8 +66,8 @@ fun ColumnScope.DayContent(state: UiState, viewport: Dp, onToggle: ((StudyTask, 
         TaskList(
             tasks.filterSubject(subject),
             state.study.data,
+            state.today,
             if (complete) 50.dp else 63.dp,
-            "등록된 할 일 없음",
             onToggle,
         )
     }
@@ -76,15 +78,19 @@ fun ColumnScope.WeekContent(state: UiState, onToggle: ((StudyTask, Boolean) -> U
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable(state.today) { mutableStateOf(state.today) }
     val tasks = state.study.data.tasks.inWeekOf(state.today)
-    Tabs(listOf("일자별", "완료율"), tab) { tab = it }
+    Tabs(listOf("일자별", "완료율", "밀린 할 일"), tab) { tab = it }
     Spacer(Modifier.height(14.dp))
     if (tab == 1) {
         SubjectClovers(tasks.progressBySubject())
         return
     }
+    if (tab == 2) {
+        OverdueList(tasks.overdue(state.today), state.study.data, onToggle)
+        return
+    }
     WeekStrip(state.today, selected) { selected = it }
     Spacer(Modifier.height(16.dp))
-    TaskList(tasks.on(selected).sortedForList(), state.study.data, 52.dp, onToggle = onToggle)
+    TaskList(tasks.on(selected).sortedForList(), state.study.data, state.today, 52.dp, onToggle)
 }
 
 /** The design pulls the banner 8dp up into the gap above it. */
@@ -126,15 +132,19 @@ fun ColumnScope.MonthContent(state: UiState, onToggle: ((StudyTask, Boolean) -> 
     var selected by rememberSaveable(state.today) { mutableStateOf(state.today) }
     val month = YearMonth.from(state.today)
     val tasks = state.study.data.tasks.inMonth(month)
-    Tabs(listOf("달력", "완료율"), tab) { tab = it }
+    Tabs(listOf("달력", "완료율", "밀린 할 일"), tab) { tab = it }
     Spacer(Modifier.height(14.dp))
     if (tab == 1) {
         SubjectClovers(tasks.progressBySubject())
         return
     }
+    if (tab == 2) {
+        OverdueList(tasks.overdue(state.today), state.study.data, onToggle)
+        return
+    }
     MonthCalendar(month, state.today, selected, tasks) { selected = it }
     Spacer(Modifier.height(16.dp))
-    TaskList(tasks.on(selected).sortedForList(), state.study.data, 50.dp, onToggle = onToggle)
+    TaskList(tasks.on(selected).sortedForList(), state.study.data, state.today, 50.dp, onToggle)
 }
 
 @Composable
@@ -159,8 +169,7 @@ private fun MonthCalendar(
                     if (day == null) {
                         Spacer(Modifier.weight(1f))
                     } else {
-                        val progress = byDay[day].orEmpty().progress()
-                        DayCell(day, progress, day == today, day == selected, Modifier.weight(1f)) { onSelect(day) }
+                        DayCell(day, byDay[day].orEmpty(), today, day == selected, Modifier.weight(1f)) { onSelect(day) }
                     }
                 }
                 if (week.size < 7) Spacer(Modifier.weight((7 - week.size).toFloat()))
@@ -172,33 +181,43 @@ private fun MonthCalendar(
 @Composable
 private fun DayCell(
     day: LocalDate,
-    progress: Progress,
-    isToday: Boolean,
+    tasks: List<StudyTask>,
+    today: LocalDate,
     selected: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val label = "${day.monthValue}월 ${day.dayOfMonth}일, ${progress.total}개 중 ${progress.done}개 완료"
+    val progress = tasks.progress()
+    val overdue = tasks.any { it.isOverdue(today) }
+    val label = "${day.monthDay()}, ${progress.total}개 중 ${progress.done}개 정시 완료" +
+        if (overdue) ", 밀린 할 일 있음" else ""
     Column(
         modifier
             .height(54.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Palette.pale else Color.Transparent)
-            .then(if (selected) Modifier.border(1.dp, Color(0xFFB7EBDB), RoundedCornerShape(12.dp)) else Modifier)
+            .background(if (selected) Color(0xFFF6F7F8) else Color.Transparent)
+            .then(if (selected) Modifier.border(1.dp, Color(0xFF99A1AB), RoundedCornerShape(12.dp)) else Modifier)
             .pick(selected, Role.Button, onClick)
             .semantics { contentDescription = label }
             .padding(vertical = 3.dp),
         Arrangement.spacedBy(1.dp),
         Alignment.CenterHorizontally,
     ) {
-        val marked = isToday || selected
         Text(
             "${day.dayOfMonth}",
             style = Type.small.copy(fontSize = 11.sp, lineHeight = 15.sp),
-            color = if (marked) Palette.mint else Color(0xFF637079),
-            fontWeight = if (marked) FontWeight.ExtraBold else FontWeight.Medium,
+            color = when {
+                selected -> Palette.ink
+                day == today -> Palette.mint
+                else -> Color(0xFF637079)
+            },
+            fontWeight = if (selected || day == today) FontWeight.ExtraBold else FontWeight.Medium,
         )
-        progress.intensity?.let { FlatClover(Palette.green.copy(alpha = it), 32.dp) }
+        if (overdue) {
+            FlatClover(Palette.overdue, 32.dp)
+        } else {
+            progress.intensity?.let { FlatClover(Palette.green.copy(alpha = it), 32.dp) }
+        }
     }
 }
 

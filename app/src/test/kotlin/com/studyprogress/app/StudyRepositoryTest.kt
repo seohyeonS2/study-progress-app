@@ -35,9 +35,9 @@ class StudyRepositoryTest {
 
     @After fun tearDown() = server.close()
 
-    private fun sheet(done: Boolean) = """
+    private fun sheet(done: Boolean, doneAt: String = "") = """
         {"tasks":[{"row":2,"id":"a","date":"2026-12-29","subject":"수학","book_id":1,"from":30,"to":45,
-        "unit":"번","done":$done,"done_at":""}],
+        "unit":"번","done":$done,"done_at":"$doneAt"}],
         "books":[{"row":2,"id":1,"title":"쎈 수학","subject":"수학","total":100,"unit":"번","status":"진행 중"}],
         "quotes":["글"]}
     """
@@ -102,6 +102,29 @@ class StudyRepositoryTest {
 
         reply(sheet(done = false).replace("2026-12-29", "2027-03-02"))
         repository.connect(server.url("/other/exec").toString())
+        assertFalse(isDone())
+    }
+
+    @Test fun `check made after the day is late at once and after the sync`() = runBlocking {
+        repository.setRole(Role.STUDENT)
+        reply(sheet(done = false).replace("2026-12-29", "2020-01-01"))
+        repository.connect(server.url("/exec").toString())
+        repository.setDone("a", true)
+        repository.state.first().data.tasks.single().let { assertTrue(it.done && !it.doneOnTime) }
+
+        reply("""{"ok":true}""")
+        reply(sheet(done = true, doneAt = "2020-01-02 00:00:01").replace("2026-12-29", "2020-01-01"))
+        repository.sync()
+        val task = repository.state.first().data.tasks.single()
+        assertEquals(LocalDate.of(2020, 1, 2), task.doneOn)
+        assertFalse(task.doneOnTime)
+    }
+
+    @Test fun `waiting uncheck survives reconnecting to a sheet with a check time`() = runBlocking {
+        connectAs(Role.STUDENT)
+        repository.setDone("a", false)
+        reply(sheet(done = true, doneAt = "2026-12-29 20:00:00"))
+        repository.connect(server.url("/new/exec").toString())
         assertFalse(isDone())
     }
 

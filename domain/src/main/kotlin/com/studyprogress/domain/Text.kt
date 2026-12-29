@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.random.Random
 
-private fun LocalDate.monthDay() = "${monthValue}월 ${dayOfMonth}일"
+fun LocalDate.monthDay() = "${monthValue}월 ${dayOfMonth}일"
 
 fun dayTitle(date: LocalDate) = "${date.monthDay()} ${WEEKDAY_LABELS[date.dayOfWeek.value - 1]}요일"
 

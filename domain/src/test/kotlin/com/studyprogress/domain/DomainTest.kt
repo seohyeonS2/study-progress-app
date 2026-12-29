@@ -22,7 +22,8 @@ class DomainTest {
         to: Int? = null,
         unit: String = "쪽",
         done: Boolean = false,
-    ) = StudyTask(id, date, subject, book, from, to, unit, done)
+        doneOn: LocalDate? = null,
+    ) = StudyTask(id, date, subject, book, from, to, unit, done, doneOn)
 
     private fun book(total: Int) = Book("b", "쎈 수학", Subject.MATH, total, finished = false)
 
@@ -31,6 +32,30 @@ class DomainTest {
         assertFalse(emptyList<StudyTask>().progress().isComplete)
         assertFalse(Progress(1, 2).isComplete)
         assertTrue(Progress(2, 2).isComplete)
+    }
+
+    @Test fun `late work does not count but still moves the workbook`() {
+        val tasks = listOf(
+            task(done = true, doneOn = today),
+            task(done = true, doneOn = today.minusDays(1)),
+            task(done = true),
+            task(to = 50, done = true, doneOn = today.plusDays(1)),
+        )
+        assertEquals(Progress(3, 4), tasks.progress())
+        assertEquals(Progress(3, 4), tasks.progressBySubject()[Subject.MATH])
+        assertEquals(.5f, book(100).progress(tasks), 0f)
+    }
+
+    @Test fun `overdue is unfinished work before today, oldest first`() {
+        val tasks = listOf(
+            task("today"),
+            task("b1", date = today.minusDays(1)),
+            task("a", date = today.minusDays(9)),
+            task("b2", date = today.minusDays(1), subject = Subject.KOREAN),
+            task("late", date = today.minusDays(1), done = true, doneOn = today),
+            task("next", date = today.plusDays(1)),
+        )
+        assertEquals(listOf("a", "b1", "b2"), tasks.overdue(today).map { it.id })
     }
 
     @Test fun `counts per subject including empty subjects`() {
@@ -132,8 +157,15 @@ class DomainTest {
 
     @Test fun `pending toggles override the sheet and unknown books show their id`() {
         val data = SheetData(tasks = listOf(task("1"), task("2", done = true)), books = emptyList())
-        assertEquals(listOf(true, false), data.withPending(mapOf("1" to true, "2" to false)).tasks.map { it.done })
+        assertEquals(listOf(true, false), data.withPending(mapOf("1" to Check(true, today), "2" to Check(false, today))).tasks.map { it.done })
         assertEquals("b", data.titleOf(data.tasks.first()))
+    }
+
+    @Test fun `repeated check keeps the first time and unchecking clears it`() {
+        val data = SheetData(listOf(task("1", done = true, doneOn = today)))
+        val later = today.plusDays(1)
+        assertEquals(today, data.withPending(mapOf("1" to Check(true, later))).tasks.single().doneOn)
+        assertNull(data.withPending(mapOf("1" to Check(false, later))).tasks.single().doneOn)
     }
 
     @Test fun `only deployed apps script urls are accepted`() {
