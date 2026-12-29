@@ -96,6 +96,22 @@
 
 이렇게 하면 주소가 그대로 유지됩니다. **새 배포**를 만들면 주소가 달라져 앱에도 다시 넣어야 합니다.
 
+### 명령어로 배포하기 (clasp)
+
+편집기에 붙여 넣는 대신 PC에서 바로 올릴 수 있습니다. 처음 한 번만 다음을 준비합니다.
+
+1. `npm i -g @google/clasp`와 `clasp login`을 실행하고, [Apps Script API](https://script.google.com/home/usersettings)를 켭니다.
+2. `apps-script` 폴더에 `.clasp.json` 파일을 만들고 `{"scriptId": "<scriptId>"}`를 적습니다. scriptId는 스크립트 편집기의 **프로젝트 설정**에 있습니다.
+
+그다음부터는 `apps-script` 폴더에서 다음을 실행합니다.
+
+```
+clasp push
+clasp deploy -i <deploymentId>
+```
+
+`-i`로 쓰고 있는 배포를 지정해야 주소가 그대로 유지됩니다. deploymentId는 `clasp deployments`로 확인합니다. `.clasp.json`과 `~/.clasprc.json`은 커밋하지 마세요.
+
 ## 개인정보 주의
 
 주소를 아는 사람은 누구나 로그인 없이 할 일을 보고 완료 체크를 바꿀 수 있습니다.
