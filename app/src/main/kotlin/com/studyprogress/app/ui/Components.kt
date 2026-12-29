@@ -50,6 +50,8 @@ import java.time.LocalDate
 
 object Icons {
     const val BOOKS = "M3 4h5v16H3zM8 4h5v16H8zM14 5l4-1 4 15-4 1z"
+    const val PREVIOUS = "M14 6l-6 6 6 6"
+    const val NEXT = "M10 6l6 6-6 6"
     const val SETTINGS = "M4 8h7M17 8h3M4 16h3M13 16h7M17 8a3 3 0 1 1-6 0a3 3 0 1 1 6 0M13 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0"
 }
 

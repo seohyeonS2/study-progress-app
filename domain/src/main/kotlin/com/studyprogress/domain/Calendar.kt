@@ -13,6 +13,9 @@ fun weekOf(date: LocalDate): List<LocalDate> {
     return List(7) { monday.plusDays(it.toLong()) }
 }
 
+/** The day a week or month opens on. */
+fun openingDay(days: List<LocalDate>, today: LocalDate): LocalDate = if (today in days) today else days.first()
+
 fun daysOf(month: YearMonth): List<LocalDate> = List(month.lengthOfMonth()) { month.atDay(it + 1) }
 
 /** Empty cells before the 1st in a Monday-first calendar. */

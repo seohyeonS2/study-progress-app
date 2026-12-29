@@ -44,6 +44,7 @@ import com.studyprogress.domain.inWeekOf
 import com.studyprogress.domain.leadingBlanks
 import com.studyprogress.domain.monthDay
 import com.studyprogress.domain.on
+import com.studyprogress.domain.openingDay
 import com.studyprogress.domain.overdue
 import com.studyprogress.domain.progress
 import com.studyprogress.domain.progressBySubject
@@ -53,10 +54,15 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun ColumnScope.DayContent(state: UiState, viewport: Dp, onToggle: ((StudyTask, Boolean) -> Unit)?) {
+fun ColumnScope.DayContent(
+    state: UiState,
+    date: LocalDate,
+    viewport: Dp,
+    onToggle: ((StudyTask, Boolean) -> Unit)?,
+) {
     val pager = rememberPagerState { SUBJECT_PAGES.size }
-    val tasks = state.study.data.tasks.on(state.today).sortedForList()
-    val complete = tasks.progress().isComplete
+    val tasks = state.study.data.tasks.on(date).sortedForList()
+    val complete = date == state.today && tasks.progress().isComplete
     if (complete) {
         BannerSlot { DoneBanner("오늘 할 일 완료", state.dayQuote) }
     }
@@ -74,10 +80,11 @@ fun ColumnScope.DayContent(state: UiState, viewport: Dp, onToggle: ((StudyTask, 
 }
 
 @Composable
-fun ColumnScope.WeekContent(state: UiState, onToggle: ((StudyTask, Boolean) -> Unit)?) {
+fun ColumnScope.WeekContent(state: UiState, date: LocalDate, onToggle: ((StudyTask, Boolean) -> Unit)?) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var selected by rememberSaveable(state.today) { mutableStateOf(state.today) }
-    val tasks = state.study.data.tasks.inWeekOf(state.today)
+    val week = weekOf(date)
+    var selected by rememberSaveable(state.today, week.first()) { mutableStateOf(openingDay(week, state.today)) }
+    val tasks = state.study.data.tasks.inWeekOf(date)
     Tabs(listOf("일자별", "완료율", "밀린 할 일"), tab) { tab = it }
     Spacer(Modifier.height(14.dp))
     if (tab == 1) {
@@ -88,7 +95,7 @@ fun ColumnScope.WeekContent(state: UiState, onToggle: ((StudyTask, Boolean) -> U
         OverdueList(tasks.overdue(state.today), state.study.data, onToggle)
         return
     }
-    WeekStrip(state.today, selected) { selected = it }
+    WeekStrip(week, state.today, selected) { selected = it }
     Spacer(Modifier.height(16.dp))
     TaskList(tasks.on(selected).sortedForList(), state.study.data, state.today, 52.dp, onToggle)
 }
@@ -100,9 +107,9 @@ private fun BannerSlot(banner: @Composable () -> Unit) {
 }
 
 @Composable
-private fun WeekStrip(today: LocalDate, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
+private fun WeekStrip(week: List<LocalDate>, today: LocalDate, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
-        weekOf(today).forEachIndexed { index, day ->
+        week.forEachIndexed { index, day ->
             val on = day == selected
             Column(
                 Modifier
@@ -127,10 +134,11 @@ private fun WeekStrip(today: LocalDate, selected: LocalDate, onSelect: (LocalDat
 }
 
 @Composable
-fun ColumnScope.MonthContent(state: UiState, onToggle: ((StudyTask, Boolean) -> Unit)?) {
+fun ColumnScope.MonthContent(state: UiState, month: YearMonth, onToggle: ((StudyTask, Boolean) -> Unit)?) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var selected by rememberSaveable(state.today) { mutableStateOf(state.today) }
-    val month = YearMonth.from(state.today)
+    var selected by rememberSaveable(state.today, month) {
+        mutableStateOf(openingDay(daysOf(month), state.today))
+    }
     val tasks = state.study.data.tasks.inMonth(month)
     Tabs(listOf("달력", "완료율", "밀린 할 일"), tab) { tab = it }
     Spacer(Modifier.height(14.dp))

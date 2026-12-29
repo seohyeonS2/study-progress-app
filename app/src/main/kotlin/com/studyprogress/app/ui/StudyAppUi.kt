@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -45,16 +45,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.studyprogress.domain.dayTitle
-import com.studyprogress.domain.monthTitle
-import com.studyprogress.domain.weekTitle
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.launch
 
 private val SECTION_TOP = 32.dp
 private val SECTION_BOTTOM = 18.dp
 
-enum class Screen { DAY, WEEK, MONTH, BOOKS }
+enum class Screen(val period: Period?) {
+    DAY(Period.DAY),
+    WEEK(Period.WEEK),
+    MONTH(Period.MONTH),
+    BOOKS(null),
+}
 
 @Composable
 fun StudyAppUi(state: UiState, actions: StudyActions) {
@@ -106,20 +110,12 @@ private fun ScreenBody(
         modifier.fillMaxWidth(),
     ) {
         key(screen) {
-            Section(
-                title = when (screen) {
-                    Screen.DAY -> dayTitle(state.today)
-                    Screen.WEEK -> weekTitle(state.today)
-                    Screen.MONTH -> monthTitle(YearMonth.from(state.today))
-                    Screen.BOOKS -> "문제집"
-                },
-                offline = state.offline,
-                onOpenSettings = onOpenSettings,
-            ) { viewport ->
+            var date by rememberSaveable(state.today) { mutableStateOf(state.today) }
+            Section(screen.period, date, state, { date = it }, onOpenSettings) { viewport ->
                 when (screen) {
-                    Screen.DAY -> DayContent(state, viewport, onToggle)
-                    Screen.WEEK -> WeekContent(state, onToggle)
-                    Screen.MONTH -> MonthContent(state, onToggle)
+                    Screen.DAY -> DayContent(state, date, viewport, onToggle)
+                    Screen.WEEK -> WeekContent(state, date, onToggle)
+                    Screen.MONTH -> MonthContent(state, YearMonth.from(date), onToggle)
                     Screen.BOOKS -> BookContent(state.study.data)
                 }
             }
@@ -129,22 +125,42 @@ private fun ScreenBody(
 
 @Composable
 private fun Section(
-    title: String,
-    offline: Boolean,
+    period: Period?,
+    date: LocalDate,
+    state: UiState,
+    onDateChange: (LocalDate) -> Unit,
     onOpenSettings: () -> Unit,
     content: @Composable ColumnScope.(viewport: Dp) -> Unit,
 ) {
+    val swipe = if (period == null) Modifier else Modifier.dateSwipe { onDateChange(period.move(date, it)) }
+    // Below the day header a swipe already changes the subject.
+    val headerOnly = period == Period.DAY
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val viewport = maxHeight - SECTION_TOP - SECTION_BOTTOM
+        val viewport = maxHeight - SECTION_BOTTOM
         Column(
             Modifier
                 .fillMaxSize()
+                .then(if (headerOnly) Modifier else swipe)
                 .verticalScroll(rememberScrollState())
-                .padding(SCREEN_MARGIN, SECTION_TOP, SCREEN_MARGIN, SECTION_BOTTOM),
+                .padding(start = SCREEN_MARGIN, end = SCREEN_MARGIN, bottom = SECTION_BOTTOM),
         ) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), style = Type.title)
-                if (offline) Text("오프라인", style = Type.small)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (headerOnly) swipe else Modifier)
+                    .padding(top = SECTION_TOP, bottom = 24.dp),
+                Arrangement.spacedBy(8.dp),
+                Alignment.CenterVertically,
+            ) {
+                Text(
+                    period?.title(date) ?: "문제집",
+                    Modifier.weight(1f),
+                    style = Type.title,
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = Type.title.fontSize),
+                )
+                if (state.offline) Text("오프라인", style = Type.small)
+                if (period != null) DateControls(period, date, state.today, onDateChange)
                 StrokeIcon(
                     Icons.SETTINGS,
                     20.dp,
@@ -154,7 +170,6 @@ private fun Section(
                         .semantics { contentDescription = "설정" },
                 )
             }
-            Spacer(Modifier.height(24.dp))
             content(viewport)
         }
     }
