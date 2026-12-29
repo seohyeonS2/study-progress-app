@@ -9,7 +9,13 @@ fun LocalDate.monthDay() = "${monthValue}월 ${dayOfMonth}일"
 
 fun dayTitle(date: LocalDate) = "${date.monthDay()} ${WEEKDAY_LABELS[date.dayOfWeek.value - 1]}요일"
 
-fun weekTitle(date: LocalDate) = weekOf(date).let { "${it.first().monthDay()} – ${it.last().monthDay()}" }
+/** "1월 4일 – 10일", or "12월 28일 – 1월 3일" when the week crosses a month. */
+fun weekTitle(date: LocalDate): String {
+    val week = weekOf(date)
+    val end = week.last()
+    val endLabel = if (end.month == week.first().month) "${end.dayOfMonth}일" else end.monthDay()
+    return "${week.first().monthDay()} – $endLabel"
+}
 
 fun monthTitle(month: YearMonth) = "${month.year}년 ${month.monthValue}월"
 

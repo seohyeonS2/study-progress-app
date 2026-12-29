@@ -2,6 +2,8 @@ package com.studyprogress.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,7 +45,7 @@ val SUBJECT_PAGES: List<Subject?> = listOf(null) + Subject.entries
  * [viewport] is the visible height of the screen content: short lists fill it so the empty space swipes too.
  */
 @Composable
-fun SubjectPages(pager: PagerState, viewport: Dp, page: @Composable (Subject?) -> Unit) {
+fun TabPages(pager: PagerState, viewport: Dp, page: @Composable ColumnScope.(Int) -> Unit) {
     var top by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     HorizontalPager(
@@ -55,7 +57,7 @@ fun SubjectPages(pager: PagerState, viewport: Dp, page: @Composable (Subject?) -
         contentPadding = PaddingValues(horizontal = SCREEN_MARGIN),
         pageSpacing = SCREEN_MARGIN * 2,
         verticalAlignment = Alignment.Top,
-    ) { page(SUBJECT_PAGES[it]) }
+    ) { index -> Column(Modifier.fillMaxWidth()) { page(index) } }
 }
 
 private fun Modifier.bleed(margin: Dp) = layout { measurable, constraints ->
@@ -65,13 +67,23 @@ private fun Modifier.bleed(margin: Dp) = layout { measurable, constraints ->
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
 }
 
+/** Pages between tabs; fractional while a swipe is under way. */
+val PagerState.position: Float
+    get() = (currentPage + currentPageOffsetFraction).coerceIn(0f, (pageCount - 1).toFloat())
+
+@Composable
+fun PagerTabs(labels: List<String>, pager: PagerState) {
+    val scope = rememberCoroutineScope()
+    Tabs(labels, pager.currentPage, position = { pager.position }) { scope.launch { pager.animateScrollToPage(it) } }
+}
+
 @Composable
 fun SubjectTabs(pager: PagerState) {
     val scope = rememberCoroutineScope()
     val colors = SUBJECT_PAGES.map { it?.accent ?: Palette.ink }
     Row(
         Modifier.fillMaxWidth().drawBehind {
-            val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, colors.lastIndex.toFloat())
+            val position = pager.position
             val from = position.toInt()
             val gap = 5.dp.toPx()
             val tab = (size.width - gap * colors.lastIndex) / colors.size
